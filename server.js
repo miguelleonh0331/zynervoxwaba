@@ -131,6 +131,7 @@ async function registerModules() {
   if (salud.startPolling) salud.startPolling();
 
   require('./src/features/crm').register(ctx);
+  require('./src/features/ia').register(ctx);
   const automatizaciones = require('./src/features/automatizaciones').register(ctx);
   Object.assign(ctx, automatizaciones); // runFlowsForMessage
 }
@@ -138,6 +139,7 @@ async function registerModules() {
 // ------------------------------------------------------------------ vistas
 // Vistas privadas (fuera de public/) servidas con BASE inyectada.
 const VIEWS = {
+  '/ia': 'views/ia.html',
   '/empresas': 'views/empresas/index.html',
   '/broadcast': 'views/broadcast.html',
   '/adb-pilot': 'views/adb-pilot/index.html',

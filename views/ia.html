@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Autoatención IA · ZynerWABA</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f5f8;color:#20283a;font:15px/1.5 system-ui,sans-serif}
+header{background:#242b3a;color:white}header div,main{max-width:1100px;margin:auto;padding:18px 22px}
+header div,.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+a{color:inherit}h1{font-size:29px;letter-spacing:-1px;margin:12px 0}h2{font-size:18px;margin:0 0 10px}
+.grid{display:grid;grid-template-columns:1.15fr 1fr;gap:20px;align-items:start}
+section{padding:22px;border:1px solid #e0e4eb;border-radius:16px;background:white;margin-bottom:18px}
+label{display:block;font-weight:600;margin:14px 0 5px}input:not([type=checkbox]),select,textarea{width:100%;border:1px solid #bbc5d4;border-radius:8px;padding:11px;font:inherit;color:inherit;background:white}
+textarea{resize:vertical}button{background:#243148;color:white;cursor:pointer;border:none;padding:11px 15px;border-radius:9px;font:600 14px system-ui}
+button:disabled{opacity:.5;cursor:default}.light{background:#eef1f6;color:#323e55}.orange{background:#ff932d;color:#391b00}.danger{color:#ab3028;background:#fff2ee}
+small,p{color:#57637a;font-size:14px}small{display:block;margin:6px 0 13px}.pill{padding:5px 12px;border-radius:20px;background:#e6e9ef;font-size:13px;font-weight:600}
+.on{background:#d6f5e8;color:#116347}#output,.case{background:#f0f5f8;border-radius:10px;padding:14px;white-space:pre-wrap;overflow-wrap:anywhere;margin:14px 0}
+#notice:not(:empty){position:sticky;top:8px;background:#243148;color:white;padding:12px 18px;border-radius:9px;margin:8px 0 15px}
+#lines label{font-weight:400}input[type=checkbox]{accent-color:#147553;width:17px;height:17px;vertical-align:middle}
+@media(max-width:730px){.grid{display:block}main{padding:12px}section{padding:17px}}
+</style></head>
+<body><header><div><b>ZynerWABA &nbsp; / &nbsp; Autoatención</b><a id="back" href="__APP_BASE__/">Volver al panel</a></div></header>
+<main><div class="bar"><h1>Autoatención IA</h1><span class="pill" id="status">Consultando…</span></div>
+<div role="status" id="notice"></div>
+<div class="grid"><form id="settings" autocomplete="off">
+<section><div class="bar"><h2>DeepSeek</h2><span class="pill" id="keyState"></span></div>
+<label for="key">Clave API</label><input id="key" type="password" placeholder="sk-…" autocomplete="new-password">
+<small>Se guarda cifrada por empresa. Deja el campo vacío para conservarla. <a target="_blank" rel="noreferrer" href="https://platform.deepseek.com/api_keys">Obtener clave</a></small>
+<label for="model">Modelo</label><select id="model"><option value="deepseek-v4-flash">DeepSeek V4 Flash</option><option value="deepseek-v4-pro">DeepSeek V4 Pro</option></select>
+</section>
+<section><h2>Comportamiento</h2>
+<label for="prompt">Instrucciones del asistente</label><textarea id="prompt" rows="4" maxlength="3000" required></textarea>
+<label for="knowledge">Información de la empresa</label><textarea id="knowledge" rows="5" maxlength="12000" placeholder="Productos, horarios, políticas y preguntas frecuentes"></textarea>
+<label for="fields">Datos que debe recopilar</label><textarea id="fields" rows="2" maxlength="600"></textarea><small>Hasta 12 campos separados por comas. Déjalo vacío si no necesitas datos.</small>
+<label><input type="checkbox" id="catalog"> Consultar catálogo público de Viexperu</label><small>Precios referenciales. No incluye cupos en tiempo real ni crea reservas.</small>
+<h2>Líneas de WhatsApp</h2><div id="lines"></div>
+<p>Guardar cambios apaga la IA hasta que vuelvas a probarla y activarla.</p>
+<div class="bar"><button class="orange" id="save">Guardar configuración</button><button type="button" class="danger" id="remove">Eliminar clave</button></div>
+</section></form>
+<div><section><h2>Simulador</h2>
+<p>Usa la configuración guardada. Solo se envían a DeepSeek la consulta de prueba y el contexto configurado. Consume saldo de la API. No envía WhatsApp.</p>
+<label for="sample">Mensaje de prueba</label><textarea id="sample" rows="3" maxlength="1200">Hola, ¿qué servicios ofrecen?</textarea>
+<button id="test">Probar respuesta</button><div id="output" aria-live="polite">Aquí aparecerá la respuesta.</div>
+</section>
+<section><h2>Atención automática</h2>
+<p id="guide"></p><p>Al activarla, DeepSeek recibirá los textos recientes y datos recopilados de los contactos atendidos. Se pausa si interviene un agente o el cliente pide atención humana.</p>
+<button id="power" disabled>Activar IA</button></section>
+<section><div class="bar"><h2>Atención humana</h2><button class="light" id="refresh">Actualizar</button></div><div id="pending"></div></section>
+</div></div></main>
+<script>
+const base='__APP_BASE__', $=id=>document.getElementById(id);
+const company=new URLSearchParams(location.search).get('empresa');
+if(company)$('back').href=base+'/empresas';
+let state,dirty=false,waiting=false;
+async function request(path='',data){
+ const headers={'Content-Type':'application/json'};
+ if(company)headers['X-Empresa-Id']=company;
+ const r=await fetch(base+'/api/ia'+path,{headers,method:data?'POST':'GET',body:data?JSON.stringify(data):undefined});
+ if(r.status===401){location.href=base+'/';throw Error('Inicia sesión.')}
+ const json=await r.json().catch(()=>({}));
+ if(!r.ok)throw Error(json.error||'Acceso restringido. Ingresa como administrador de empresa.');
+ return json;
+}
+function buttons(){
+ const c=state?.cfg;
+ for(const b of document.querySelectorAll('button'))b.disabled=waiting||!c;
+ $('settings').inert=waiting||!c;
+ if(!c)return;
+ $('remove').hidden=!state.hasKey;
+ $('test').disabled=waiting||dirty||!state.hasKey;
+ $('power').disabled=waiting||(!c.enabled&&(dirty||!state.verified||!c.lines.length));
+ $('guide').textContent=dirty?'Guarda los cambios para probarlos.':c.enabled?'El asistente responde a nuevos mensajes.':!state.hasKey?'Guarda tu clave para empezar.':!c.lines.length?'Selecciona una línea y guarda.':!state.verified?'Prueba una respuesta antes de activar.':'Prueba correcta. Puedes activar la IA.';
+}
+function cases(rows){
+ const box=$('pending');box.textContent=rows.length?'':'No hay conversaciones en pausa.';
+ for(const item of rows){
+  const card=document.createElement('div'),b=document.createElement('button');
+  card.className='case';card.textContent=(item.name||'Contacto '+item.contact_id)+' · '+item.reason+'\n'+Object.entries(JSON.parse(item.details)).map(([k,v])=>k+': '+v).join('\n')+'\n';
+  b.textContent='Reanudar al próximo mensaje';b.onclick=()=>action(async()=>{await request('/resume',{contact:item.contact_id});cases((await request()).pending)});
+  card.append(b);box.append(card);
+ }
+}
+async function load(){
+ state=await request(); const c=state.cfg;
+ for(const k of ['model','fields','prompt','knowledge'])$(k).value=c[k];
+ $('catalog').checked=c.catalog;$('key').value='';
+ $('status').textContent=c.enabled?'IA activa':'IA apagada';$('status').classList.toggle('on',c.enabled);
+ $('keyState').textContent=state.hasKey?'Clave guardada':'Sin clave';
+ $('power').textContent=c.enabled?'Apagar IA':'Activar IA';
+ $('power').className=c.enabled?'danger':'orange';
+ $('lines').textContent=state.available.length?'':'Sin líneas activas.';
+ for(const l of state.available){
+  const label=document.createElement('label'),x=document.createElement('input');x.type='checkbox';x.value=l.id;x.checked=c.lines.includes(Number(l.id));label.append(x,' '+l.name);$('lines').append(label);
+ }
+ cases(state.pending);dirty=false;
+}
+async function action(fn){
+ if(waiting)return;waiting=true;buttons();$('notice').textContent='';
+ try{await fn()}catch(e){$('notice').textContent=e.message}finally{waiting=false;buttons()}
+}
+$('settings').oninput=()=>{dirty=true;buttons()};
+$('settings').onsubmit=e=>{e.preventDefault();action(async()=>{
+ const data={catalog:$('catalog').checked,lines:[...document.querySelectorAll('#lines input:checked')].map(el=>Number(el.value))};
+ for(const k of ['key','prompt','knowledge','fields','model'])data[k]=$(k).value.trim();
+ await request('/config',data);await load();$('notice').textContent='Configuración guardada. IA apagada.';$('output').textContent='Prueba la nueva configuración.';
+})};
+$('test').onclick=()=>action(async()=>{
+ $('output').textContent='';$('notice').textContent='Consultando DeepSeek…';
+ const r=await request('/test',{text:$('sample').value});
+ $('output').textContent=r.reply+(r.handoff?'\n\nDerivar a un asesor.':'')+'\n'+Object.entries(r.details).map(([k,v])=>k+': '+v).join('\n');
+ $('notice').textContent='Simulación completada.';await load();
+});
+$('power').onclick=()=>action(async()=>{
+ const on=!state.cfg.enabled;
+ if(on&&!confirm('¿Autorizar el envío de conversaciones a DeepSeek y respuestas reales por las líneas seleccionadas?'))return;
+ await request('/power',{on});await load();
+});
+$('remove').onclick=()=>action(async()=>{if(confirm('¿Apagar el bot y eliminar la clave guardada?')){await request('/remove',{});await load()}});
+$('refresh').onclick=()=>action(async()=>cases((await request()).pending));
+action(load);
+</script></body></html>

@@ -260,6 +260,7 @@ async function boot() {
   $("#appView").classList.remove("hidden");
   $("#userName").textContent = user.display_name;
   if (user.role === "admin") {
+    $("#iaTab").classList.remove("hidden");
     $("#adminTab").classList.remove("hidden");
     $("#healthTab").classList.remove("hidden");
     $("#broadcastTab").classList.remove("hidden");

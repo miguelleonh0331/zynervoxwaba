@@ -58,6 +58,7 @@ CREATE USER 'zynerwaba'@'127.0.0.1' IDENTIFIED BY '$dbpass';
 GRANT SELECT, INSERT, UPDATE, DELETE ON zynerwaba.* TO 'zynerwaba'@'127.0.0.1';
 SQL
   mariadb zynerwaba < db/schema.sql
+  mariadb zynerwaba < db/ai.sql
   install -m 644 deploy/zynerwaba.service "$unit"
   systemctl daemon-reload
   systemctl enable --now zynerwaba

@@ -55,7 +55,7 @@ function register(ctx) {
        WHERE contact_id=? AND is_auto_response=1`
     ).get(contact.id);
     let isAuto = 0;
-    if (Number(yaHayAuto.n) === 0 && wordCount(body) > 10) isAuto = 1;
+    if (Number(yaHayAuto.n) === 0 && wordCount(body) > 10 && !await ctx.aiActive(line).catch(()=>false)) isAuto = 1;
     return insertIncoming({ line, waId, profileName, message: { ...message, text: { body } }, timestampMs, isAuto, isOptout: 0, contactId: contact.id });
   }
 
@@ -95,6 +95,9 @@ function register(ctx) {
         },
       },
     );
+    if (!isOptout && !isAuto && message.type === 'text' && message.id && body.trim()) {
+      ctx.queueAI({line,contact,body,mid:r.lastInsertRowid,timestampMs});
+    }
     return contact;
   }
 
@@ -171,7 +174,7 @@ function register(ctx) {
   api.post('/contacts/:id/messages', requireUser, async (req, res) => {
     try {
       const contact = await db.prepare(
-        `SELECT c.*, l.* , l.id AS line_id_num, l.empresa_id AS empresa_id
+        `SELECT c.*, l.phone_number_id, l.id AS line_id_num, l.empresa_id AS empresa_id
          FROM contacts c JOIN \`lines\` l ON l.id=c.line_id WHERE c.id=?`
       ).get(Number(req.params.id));
       if (!contact) return res.status(404).json({ error: 'No encontrado' });
@@ -196,6 +199,7 @@ function register(ctx) {
          VALUES (?, ?, 'out', 'text', ?, ?, 'sent')`
       ).run(contact.id, req.user.id, String(body), waId);
       await db.prepare('UPDATE contacts SET last_message_at=CURRENT_TIMESTAMP WHERE id=?').run(contact.id);
+      await ctx.pauseAI(contact).catch(()=>console.error('[IA] No se pudo pausar'));
       await emitContactRefresh(contact.id, { last_message_at: 'now' });
       res.status(201).json({ id: r.lastInsertRowid, wa_message_id: waId });
     } catch (err) {

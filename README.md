@@ -36,3 +36,14 @@ Compruebe el servicio con sudo systemctl status zynerwaba y sudo journalctl -u z
 Ejecute node --test tests/meta.cjs. El flujo de integración prueba una instalación limpia, inicio de sesión con certificado de laboratorio y rechazo de un desafío incorrecto. No usa credenciales de Meta.
 
 Es una distribución del piloto. Las rutas auxiliares de ventana de atención, notas internas, apertura y cronología devolvieron 404 en el piloto. Validar estos módulos antes de depender de ellos. El receptor acusa recibo antes de completar el procesamiento. No hay garantía de recuperación de eventos tras una caída. El alta automática está orientada a la primera línea de cada empresa.
+
+## Autoatención IA
+
+En Empresas, pulsa Autoatención IA junto a la empresa. Un administrador de empresa puede entrar desde IA en la bandeja. Los agentes no tienen acceso a esta configuración. La clave de DeepSeek se cifra con CREDENTIALS_KEY y nunca se devuelve al navegador. Si se pierde esa clave de cifrado habrá que volver a introducir las credenciales.
+
+1. Selecciona Flash o Pro y pega la clave solo en el panel HTTPS. Configura instrucciones, datos comerciales y los campos a recopilar. El catálogo opcional de Viexperu es público y referencial. No representa inventario ni realiza reservas.
+2. Elige las líneas y guarda. Guardar apaga el bot. Usa el simulador con información ficticia. La simulación hace una petición de pago a DeepSeek, sin mensajes a WhatsApp.
+3. Activa expresamente la atención cuando tengas permiso para compartir los datos con el proveedor. Pueden enviarse el mensaje, hasta ocho textos previos desde la activación, los campos recopilados y el contexto. Define una política de retención para las sesiones. Configura límites de gasto en el proveedor.
+4. El asistente solo atiende textos nuevos en líneas activas, conversaciones abiertas sin agente y dentro de la ventana de servicio. Las pausas se revisan en Atención humana. Reanudar conserva los datos y espera el siguiente mensaje. No hay reintento automático de envíos fallidos. Los trabajos pendientes en memoria se pierden al reiniciar.
+
+Para actualizar desde la primera versión nativa, respalda la base y configuración, ejecuta git pull --ff-only en /opt/zynerwaba, luego sudo mariadb zynerwaba < db/ai.sql y sudo systemctl restart zynerwaba. Las instalaciones nuevas incluyen la tabla. No se toca el webhook. Pruebas locales con node --test tests/*.cjs.

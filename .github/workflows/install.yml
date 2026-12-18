@@ -8,7 +8,7 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v6
-      - run: node --test tests/meta.cjs
+      - run: node --test tests/*.cjs
       - name: Node, MariaDB y systemd
         run: |
           sudo systemctl stop mysql || true
@@ -33,5 +33,15 @@ jobs:
           curl -fsS "${opts[@]}" -c "$RUNNER_TEMP/session" -H "Origin: $base" -H 'Content-Type: application/json' --data "{\"username\":\"admin\",\"password\":\"$pass\"}" "$base/panel/api/login" | jq -e '.user.role=="superadmin"'
           curl -fsS "${opts[@]}" -b "$RUNNER_TEMP/session" "$base/panel/api/empresas" | jq -e 'length==0'
           test "$(curl -s "${opts[@]}" -o /dev/null -w '%{http_code}' "$base/panel/webhook/meta?hub.mode=subscribe&hub.verify_token=invalid&hub.challenge=123")" = 403
+          client=(curl -fsS "${opts[@]}" -b "$RUNNER_TEMP/session" -H "Origin: $base" -H 'Content-Type: application/json')
+          company=$("${client[@]}" --data '{"nombre":"Demo","slug":"demo"}' "$base/panel/api/empresas" | jq -er .id)
+          client+=(-H "X-Empresa-Id: $company")
+          "${client[@]}" "$base/panel/api/ia" | jq -e '.hasKey==false and .cfg.enabled==false'
+          fake="sk-$(openssl rand -hex 20)"
+          payload=$(jq -nc --arg k "$fake" '{key:$k,model:"deepseek-v4-flash",prompt:"prueba",knowledge:"",fields:"",lines:[]}')
+          "${client[@]}" --data "$payload" "$base/panel/api/ia/config" | jq -e .ok
+          "${client[@]}" "$base/panel/api/ia" | jq -e '.hasKey and (.cfg.enabled==false) and (.cfg|has("box")|not)'
+          sudo mariadb -N zynerwaba -e "SELECT api_key_enc FROM ai_settings" | jq -e --arg k "$fake" '.enc != $k and .iv and .tag'
+          "${client[@]}" --data '{}' "$base/panel/api/ia/remove" | jq -e .ok
       - if: failure()
         run: sudo journalctl -u zynerwaba -n 15 --no-pager

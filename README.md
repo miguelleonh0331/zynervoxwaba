@@ -46,4 +46,23 @@ En Empresas, pulsa Autoatención IA junto a la empresa. Un administrador de empr
 3. Activa expresamente la atención cuando tengas permiso para compartir los datos con el proveedor. Pueden enviarse el mensaje, hasta ocho textos previos desde la activación, los campos recopilados y el contexto. Define una política de retención para las sesiones. Configura límites de gasto en el proveedor.
 4. El asistente solo atiende textos nuevos en líneas activas, conversaciones abiertas sin agente y dentro de la ventana de servicio. Las pausas se revisan en Atención humana. Reanudar conserva los datos y espera el siguiente mensaje. No hay reintento automático de envíos fallidos. Los trabajos pendientes en memoria se pierden al reiniciar.
 
-Para actualizar desde la primera versión nativa, respalda la base y configuración, ejecuta git pull --ff-only en /opt/zynerwaba, luego sudo mariadb zynerwaba < db/ai.sql y sudo systemctl restart zynerwaba. Las instalaciones nuevas incluyen la tabla. No se toca el webhook. Pruebas locales con node --test tests/*.cjs.
+## Inventario y atención comercial
+
+La instalación nativa crea la estructura vacía del CRM. No importa clientes, salidas ni claves. Crea una etapa ganada en el CRM de la empresa antes de registrar ventas. En Acciones → Inventario configura destinos, horarios, puntos de recojo, paquetes y salidas con cupos. La web pública tiene su propio catálogo.
+
+Desde la ficha se puede asignar una carpeta sin cambiar la gestión comercial. Cotizar no consume cupos. Reservar aparta cupos hasta el pago o el vencimiento. El plazo inicial de 1440 minutos se ajusta en Reservas para nuevas operaciones. El pago lo verifica el asesor. La cancelación libera cupos y no procesa reembolsos bancarios.
+
+La papelera de la bandeja es exclusiva de administradores. Elimina la ficha y su conversación, incluidas notas, tareas, oportunidades e historial de IA. Mantiene reservas, importes y bajas de difusión. Primero hay que resolver los pagos pendientes.
+
+## Actualización desde la primera versión nativa
+
+Respalda la base, los archivos y la configuración. Desde el directorio de instalación, con el servicio detenido durante la migración, ejecuta
+
+```sh
+git pull --ff-only
+sudo mariadb zynerwaba < db/ai.sql
+sudo mariadb zynerwaba < db/inventario.sql
+sudo systemctl restart zynerwaba
+```
+
+No se registra ningún webhook durante la instalación. Ejecuta las pruebas unitarias con `npm test`. Los scripts manuales de integración en `tests/integration` requieren una base de laboratorio con una línea de empresa 1 y MariaDB por socket.

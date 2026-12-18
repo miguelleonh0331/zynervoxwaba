@@ -30,7 +30,9 @@ small,p{color:#57637a;font-size:14px}small{display:block;margin:6px 0 13px}.pill
 <label for="prompt">Instrucciones del asistente</label><textarea id="prompt" rows="4" maxlength="3000" required></textarea>
 <label for="knowledge">Información de la empresa</label><textarea id="knowledge" rows="5" maxlength="12000" placeholder="Productos, horarios, políticas y preguntas frecuentes"></textarea>
 <label for="fields">Datos que debe recopilar</label><textarea id="fields" rows="2" maxlength="600"></textarea><small>Hasta 12 campos separados por comas. Déjalo vacío si no necesitas datos.</small>
-<label><input type="checkbox" id="catalog"> Consultar catálogo público de Viexperu</label><small>Precios referenciales. No incluye cupos en tiempo real ni crea reservas.</small>
+<label><input type="checkbox" id="catalog"> Consultar el catálogo de viajes</label>
+<label id="agentOption"><input type="checkbox" id="agent"> Agente autónomo con herramientas</label>
+<small>DeepSeek puede consultar salidas, calcular cotizaciones y derivar solicitudes al CRM. La disponibilidad es referencial. El cierre de venta requiere confirmación humana.</small>
 <h2>Líneas de WhatsApp</h2><div id="lines"></div>
 <p>Guardar cambios apaga la IA hasta que vuelvas a probarla y activarla.</p>
 <div class="bar"><button class="orange" id="save">Guardar configuración</button><button type="button" class="danger" id="remove">Eliminar clave</button></div>
@@ -43,9 +45,17 @@ small,p{color:#57637a;font-size:14px}small{display:block;margin:6px 0 13px}.pill
 <section><h2>Atención automática</h2>
 <p id="guide"></p><p>Al activarla, DeepSeek recibirá los textos recientes y datos recopilados de los contactos atendidos. Se pausa si interviene un agente o el cliente pide atención humana.</p>
 <button id="power" disabled>Activar IA</button></section>
-<section><div class="bar"><h2>Atención humana</h2><button class="light" id="refresh">Actualizar</button></div><div id="pending"></div></section>
+<section><div class="bar"><h2>Atención humana</h2><button class="light" id="refresh">Actualizar</button></div><div id="pending"></div><h2>Solicitudes y ventas</h2><p id="owner"></p><div id="tickets"></div></section>
 </div></div></main>
-<script>
+<dialog id="history" style="width:min(640px,92vw);border:0;border-radius:16px">
+ <button class="light" onclick="this.closest('dialog').close()">Cerrar</button>
+ <h2 id="who">Historial de atención</h2>
+ <div id="thread" style="max-height:48vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere"></div>
+ <form id="manual"><label>Responder como agente<textarea id="reply" required maxlength="3500"></textarea></label>
+ <button id="sendReply">Enviar y mantener la IA en pausa</button></form>
+ <p id="replyStatus" role="status"></p>
+</dialog>
+<script src="__APP_BASE__/sale.js?v=6"></script><script>
 const base='__APP_BASE__', $=id=>document.getElementById(id);
 const company=new URLSearchParams(location.search).get('empresa');
 if(company)$('back').href=base+'/empresas';
@@ -69,20 +79,69 @@ function buttons(){
  $('power').disabled=waiting||(!c.enabled&&(dirty||!state.verified||!c.lines.length));
  $('guide').textContent=dirty?'Guarda los cambios para probarlos.':c.enabled?'El asistente responde a nuevos mensajes.':!state.hasKey?'Guarda tu clave para empezar.':!c.lines.length?'Selecciona una línea y guarda.':!state.verified?'Prueba una respuesta antes de activar.':'Prueba correcta. Puedes activar la IA.';
 }
+let currentContact;
+async function thread(body){
+ const headers={'Content-Type':'application/json'};
+ if(company)headers['X-Empresa-Id']=company;
+ const r=await fetch(base+'/api/contacts/'+Number(currentContact)+'/messages',{headers,method:body?'POST':'GET',body:body?JSON.stringify({body}):undefined,cache:'no-store'});
+ const data=await r.json();
+ if(!r.ok)throw Error(data.error||'No se pudo consultar la conversación');
+ if(body)return;
+ const list=$('thread');list.replaceChildren();
+ for(const m of data){
+  const p=document.createElement('p'),label=document.createElement('strong');
+  label.textContent=(m.direction==='in'?'Cliente':m.user_name||'Asistente')+' · '+String(m.created_at).slice(0,10);
+  p.append(label,document.createTextNode('\n'+(m.body||'['+m.type+']')));list.append(p);
+ }
+ list.scrollTop=list.scrollHeight;
+}
+function historyButton(card,id){
+ const b=document.createElement('button');b.textContent='Ver historial y responder';b.className='light';
+ b.onclick=()=>action(async()=>{
+  currentContact=id;$('who').textContent='Historial · Contacto '+id;
+  $('reply').value='';$('replyStatus').textContent='';
+  await thread();$('history').showModal();$('thread').scrollTop=$('thread').scrollHeight;
+ });
+ card.append(b);
+}
+$('manual').onsubmit=async e=>{
+ e.preventDefault();const body=$('reply').value.trim();if(!body||$('sendReply').disabled)return;
+ $('sendReply').disabled=true;
+ try{await thread(body);$('reply').value='';$('replyStatus').textContent='Mensaje enviado';await thread();await refreshCases()}
+ catch(err){$('replyStatus').textContent=err.message}finally{$('sendReply').disabled=false}
+};
+function tickets(data){
+ const box=$('tickets'); box.replaceChildren();
+ $('owner').textContent=data.cfg.notify?'Avisos a +'+data.cfg.notify+'. Envía ALERTAS desde ese número para abrir la ventana de 24 horas.':'Sin número de avisos.';
+ const names={pending:'En cola',waiting:'Esperando ventana de WhatsApp',sent:'Aceptado por Meta',delivered:'Entregado',read:'Leído',failed:'Falló el envío',unknown:'Verifica la entrega antes de reintentar',sending:'Enviando'};
+ for(const t of data.cases){
+  const card=document.createElement('div');card.className='case';card.style.whiteSpace='pre-wrap';
+  card.textContent='#'+t.id+' · '+(names[t.state]||t.state)+'\n'+t.summary+(t.resolved_at?'\nCerrada':'')+'\n';
+  const button=(label,fn)=>{const b=document.createElement('button');b.textContent=label;b.onclick=()=>action(async()=>{await fn();await refreshCases()});card.append(b)};
+  if(['waiting','failed','unknown'].includes(t.state))button('Reintentar aviso',async()=>{if(confirm('¿Reenviar este aviso?'))await request('/retry',{ticket:t.id})});
+  if(['Duda','Venta pendiente'].includes(t.kind)&&!t.resolved_at)button('Confirmar venta en CRM',async()=>{
+   await window.sell(data=>request('/sale',data),t.contact_id,t.id);
+  });
+  if(t.kind!=='Simulación')historyButton(card,t.contact_id);
+  box.append(card);
+ }
+}
+async function refreshCases(){const data=await request();cases(data.pending);tickets(data)}
 function cases(rows){
  const box=$('pending');box.textContent=rows.length?'':'No hay conversaciones en pausa.';
  for(const item of rows){
   const card=document.createElement('div'),b=document.createElement('button');
   card.className='case';card.textContent=(item.name||'Contacto '+item.contact_id)+' · '+item.reason+'\n'+Object.entries(JSON.parse(item.details)).map(([k,v])=>k+': '+v).join('\n')+'\n';
   b.textContent='Reanudar al próximo mensaje';b.onclick=()=>action(async()=>{await request('/resume',{contact:item.contact_id});cases((await request()).pending)});
-  card.append(b);box.append(card);
+  historyButton(card,item.contact_id);card.append(b);box.append(card);
  }
 }
 async function load(){
  state=await request(); const c=state.cfg;
  for(const k of ['model','fields','prompt','knowledge'])$(k).value=c[k];
  $('catalog').checked=c.catalog;$('key').value='';
- $('status').textContent=c.enabled?'IA activa':'IA apagada';$('status').classList.toggle('on',c.enabled);
+ $('agentOption').hidden=!c.inventory;$('agent').checked=c.agent!==false;
+ $('status').textContent=c.enabled?(c.inventory&&c.catalog&&c.agent!==false?'Agente autónomo activo':'IA activa'):'IA apagada';$('status').classList.toggle('on',c.enabled);
  $('keyState').textContent=state.hasKey?'Clave guardada':'Sin clave';
  $('power').textContent=c.enabled?'Apagar IA':'Activar IA';
  $('power').className=c.enabled?'danger':'orange';
@@ -90,7 +149,7 @@ async function load(){
  for(const l of state.available){
   const label=document.createElement('label'),x=document.createElement('input');x.type='checkbox';x.value=l.id;x.checked=c.lines.includes(Number(l.id));label.append(x,' '+l.name);$('lines').append(label);
  }
- cases(state.pending);dirty=false;
+ cases(state.pending);tickets(state);dirty=false;
 }
 async function action(fn){
  if(waiting)return;waiting=true;buttons();$('notice').textContent='';
@@ -99,6 +158,7 @@ async function action(fn){
 $('settings').oninput=()=>{dirty=true;buttons()};
 $('settings').onsubmit=e=>{e.preventDefault();action(async()=>{
  const data={catalog:$('catalog').checked,lines:[...document.querySelectorAll('#lines input:checked')].map(el=>Number(el.value))};
+ data.agent=$('agent').checked;
  for(const k of ['key','prompt','knowledge','fields','model'])data[k]=$(k).value.trim();
  await request('/config',data);await load();$('notice').textContent='Configuración guardada. IA apagada.';$('output').textContent='Prueba la nueva configuración.';
 })};
@@ -106,6 +166,7 @@ $('test').onclick=()=>action(async()=>{
  $('output').textContent='';$('notice').textContent='Consultando DeepSeek…';
  const r=await request('/test',{text:$('sample').value});
  $('output').textContent=r.reply+(r.handoff?'\n\nDerivar a un asesor.':'')+'\n'+Object.entries(r.details).map(([k,v])=>k+': '+v).join('\n');
+ if(r.tools?.length)$('output').textContent+='\nHerramientas utilizadas\n'+r.tools.join(' → ');
  $('notice').textContent='Simulación completada.';await load();
 });
 $('power').onclick=()=>action(async()=>{
@@ -114,6 +175,6 @@ $('power').onclick=()=>action(async()=>{
  await request('/power',{on});await load();
 });
 $('remove').onclick=()=>action(async()=>{if(confirm('¿Apagar el bot y eliminar la clave guardada?')){await request('/remove',{});await load()}});
-$('refresh').onclick=()=>action(async()=>cases((await request()).pending));
+$('refresh').onclick=()=>action(refreshCases);
 action(load);
 </script></body></html>

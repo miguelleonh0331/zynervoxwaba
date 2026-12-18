@@ -73,7 +73,7 @@ function operationalBucket(contact) {
 function updateFilterCounts() {
   document.querySelectorAll("[data-filter-count]").forEach((node) => {
     const filter = node.dataset.filterCount;
-    node.textContent = state.contacts.filter((c) => matchesInboxFilter(c, filter) && (filter === "snoozed" || !isFuture(c.snoozed_until))).length;
+    node.textContent = state.contacts.filter((c) => (state.folderFilter==="all"||(state.folderFilter==="none"?c.folder_id==null:Number(c.folder_id)===Number(state.folderFilter))) && matchesInboxFilter(c, filter) && (filter === "snoozed" || !isFuture(c.snoozed_until))).length;
   });
 }
 const INBOX_FILTER_LABELS = {
@@ -259,7 +259,9 @@ async function boot() {
   $("#loginView").classList.add("hidden");
   $("#appView").classList.remove("hidden");
   $("#userName").textContent = user.display_name;
+  if (["admin","supervisor"].includes(user.role)) $("#inventoryTab")?.classList.remove("hidden");
   if (user.role === "admin") {
+
     $("#iaTab").classList.remove("hidden");
     $("#adminTab").classList.remove("hidden");
     $("#healthTab").classList.remove("hidden");
@@ -272,8 +274,8 @@ async function boot() {
     $("#adminAssignWrap").classList.remove("hidden");
   } else {
     $("#poolFilter")?.classList.add("hidden");
-    $("#folderFilterField").classList.add("hidden");
-    $("#folderSelectWrap").classList.add("hidden");
+
+
   }
   updateAlertButton();
   connectSocket();
@@ -532,6 +534,7 @@ async function loadMetrics() {
 async function loadContacts() {
   const activeId = state.active?.id ?? null;
   state.contacts = await api("/contacts");
+  if(activeId&&state.active?.id===activeId&&!state.contacts.some(c=>c.id===activeId))showConversationList();
   state.active = activeId
     ? state.contacts.find((contact) => contact.id === activeId) || null
     : null;
@@ -711,7 +714,7 @@ function renderContacts(refreshAlert = true) {
     if (
       state.folderFilter !== "all" &&
       state.folderFilter !== "none" &&
-      c.folder_id !== Number(state.folderFilter)
+      Number(c.folder_id) !== Number(state.folderFilter)
     )
       return false;
     if (
@@ -745,12 +748,13 @@ function renderContacts(refreshAlert = true) {
   const contactRows = rows
     .map((c) => {
       const level = waitingLevel(c);
-      return `<article class="contact ${state.active?.id === c.id ? "active" : ""} ${level ? `wait-${level}` : ""}" data-id="${c.id}" role="button" tabindex="0"><div class="avatar">${initials(c.name || c.phone)}</div><div class="contact-copy"><strong>${escapeHtml(c.name || c.phone)}</strong><span>${escapeHtml(c.last_body || "Sin mensajes")}</span><div class="contact-labels">${level ? `<small class="wait-pill">${waitingMinutes(c)} min esperando</small>` : ""}${showLineBadges() && c.line_name ? `<small class="line-pill" style="--label-color:${c.line_color}">${escapeHtml(c.line_name)}</small>` : ""}${c.folder_name ? `<small class="folder-pill" style="--label-color:${c.folder_color}">${escapeHtml(c.folder_name)}</small>` : ""}${(c.tags || []).map((tag) => `<small class="tag-pill" style="--label-color:${tag.color}">${escapeHtml(tag.name)}</small>`).join("")}${c.owner_name ? `<small class="owner-pill">${escapeHtml(c.owner_name)}</small>` : ""}</div></div><time>${time(c.last_message_at)}</time></article>`;
+      return `<article class="contact ${state.active?.id === c.id ? "active" : ""} ${level ? `wait-${level}` : ""}" data-id="${c.id}" role="button" tabindex="0"><div class="avatar">${initials(c.name || c.phone)}</div><div class="contact-copy"><strong>${escapeHtml(c.name || c.phone)}</strong><span>${escapeHtml(c.last_body || "Sin mensajes")}</span><div class="contact-labels">${level ? `<small class="wait-pill">${waitingMinutes(c)} min esperando</small>` : ""}${showLineBadges() && c.line_name ? `<small class="line-pill" style="--label-color:${c.line_color}">${escapeHtml(c.line_name)}</small>` : ""}${c.folder_name ? `<small class="folder-pill" style="--label-color:${c.folder_color}">${escapeHtml(c.folder_name)}</small>` : ""}${(c.tags || []).map((tag) => `<small class="tag-pill" style="--label-color:${tag.color}">${escapeHtml(tag.name)}</small>`).join("")}${c.owner_name ? `<small class="owner-pill">${escapeHtml(c.owner_name)}</small>` : ""}</div></div><div class="rowActions"><time>${time(c.last_message_at)}</time>${['admin','superadmin'].includes(state.user.role)?'<button type="button" class="removeContact" title="Eliminar conversación y contacto" aria-label="Eliminar conversación y contacto"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg></button>':''}</div></article>`;
     })
     .join("");
   const visibleCount = rows.length + visibleReservations.length;
   const filterLabel = INBOX_FILTER_LABELS[state.filter] || "Conversaciones";
-  $("#conversationListTitle").textContent = filterLabel;
+  const selectedFolder=state.folderFilter==="none"?"Sin clasificar":state.folders.find(f=>f.id==state.folderFilter)?.name;
+  $("#conversationListTitle").textContent = selectedFolder ? (state.filter==="all"?selectedFolder:filterLabel+" · "+selectedFolder):filterLabel;
   $("#conversationListSummary").textContent = `${visibleCount} ${visibleCount === 1 ? "conversación" : "conversaciones"}`;
   $("#contactList").innerHTML =
     reservationRows + contactRows ||
@@ -759,6 +763,30 @@ function renderContacts(refreshAlert = true) {
     .querySelectorAll("#contactList .contact[data-id]")
     .forEach((node) => {
       const open = () => openContact(Number(node.dataset.id));
+      const trash=node.querySelector(".removeContact");
+      if(trash){
+        trash.onkeydown=e=>e.stopPropagation();
+        trash.onclick=async e=>{
+          e.stopPropagation();
+          const id=Number(node.dataset.id),c=state.contacts.find(x=>Number(x.id)===id);
+          if(!c||trash.disabled)return;
+          const who=[c.name,c.phone,c.line_name].filter(Boolean).join(" · ");
+          if(!confirm("¿Eliminar la conversación y el contacto de ZynerWABA?\n\n"+who+"\n\nSe borrarán los mensajes, notas, tareas, oportunidades e historial de IA. Se conservan las reservas y los pagos. No se borran mensajes del teléfono del cliente.\n\nEsta acción es irreversible."))return;
+          trash.disabled=true;
+          try{
+            await api("/contacts/"+id,{method:"DELETE",body:JSON.stringify({confirm:id,last:Number(c.last_message_id||0)})});
+          }catch(err){
+            trash.disabled=false;toast(err.message);
+            if([404,409].includes(err.status))await loadContacts();
+            return;
+          }
+          if(state.active?.id===id)showConversationList();
+          state.contacts=state.contacts.filter(x=>Number(x.id)!==id);
+          updateFilterCounts();renderContacts(false);
+          toast("Conversación y contacto eliminados");
+          await loadMetrics().catch(()=>{});
+        };
+      }
       node.onclick = open;
       node.onkeydown = (event) => {
         if (event.key === "Enter" || event.key === " ") {
@@ -917,7 +945,7 @@ async function openContact(id) {
   $("#chatAvatar").textContent = initials(
     state.active.name || state.active.phone,
   );
-  $("#contactStatus").value =
+  $("#contactStatus").value = ["quote","hold","sale","cancel_sale","lost","expired"].includes(state.active.workflow_status) ? state.active.workflow_status :
     state.active.status === "closed"
       ? "resolved"
       : state.active.workflow_status ||
@@ -1086,9 +1114,12 @@ function renderFolderFilters() {
           `<option value="${folder.id}">${escapeHtml(folder.name)}</option>`,
       )
       .join("");
+  if(![...select.options].some(o=>o.value===String(state.folderFilter)))state.folderFilter="all";
   select.value = String(state.folderFilter);
   select.onchange = () => {
     state.folderFilter = select.value;
+    state.filter = "all";
+    document.querySelectorAll("[data-filter]").forEach(b=>b.classList.toggle("active",b.dataset.filter==="all"));
     showConversationList();
     renderContacts();
   };
@@ -1237,6 +1268,7 @@ function renderContactClassifications() {
           `<option value="${folder.id}">${escapeHtml(folder.name)}</option>`,
       )
       .join("");
+  if(state.user.role==="admin")$("#folderSelect").add(new Option("＋ Crear carpeta…","create"));
   $("#folderSelect").value = state.active.folder_id || "";
   const selected = new Set((state.active.tags || []).map((tag) => tag.id));
   $("#contactTags").innerHTML =
@@ -1944,11 +1976,23 @@ $("#saveDetails").onclick = async () => {
 $("#contactStatus").onchange = async () => {
   if (!state.active) return;
   const status = $("#contactStatus").value;
+  if(['quote','hold','sale','cancel_sale','lost'].includes(status)){
+    const c=state.active;
+    $("#contactStatus").value=c.workflow_status||(c.status==='closed'?'resolved':'in_progress');
+    try{
+      if(await window.sell(data=>api('/ia/sale',{method:'POST',body:JSON.stringify({...data,mode:status})}),c.id,null,status)){
+        toast(({sale:'Pago registrado',quote:'Cotización registrada',hold:'Cupos apartados',lost:'Gestión cerrada',cancel_sale:'Reserva cancelada y cupos devueltos'})[status]);
+        await loadContacts();
+        if(state.active?.id===c.id){state.active.workflow_status=status;state.active.status=['quote','hold'].includes(status)?'open':'closed';$("#contactStatus").value=status}
+      }
+    }catch(e){toast(e.message)}
+    return;
+  }
   let reason = "";
   if (status === "resolved") {
     reason = prompt("Motivo de cierre");
     if (!reason) {
-      $("#contactStatus").value =
+      $("#contactStatus").value = ["quote","hold","sale","cancel_sale","lost","expired"].includes(state.active.workflow_status) ? state.active.workflow_status :
         state.active.status === "closed"
           ? "resolved"
           : state.active.workflow_status || "in_progress";
@@ -2039,18 +2083,29 @@ $("#quickReplySelect").onchange = async () => {
   $("#quickReplySelect").value = "";
   $("#messageBody").focus();
 };
-$("#folderSelect").onchange = async () => {
-  if (!state.active) return;
-  await api(`/contacts/${state.active.id}/folder`, {
-    method: "PATCH",
-    body: JSON.stringify({ folder_id: $("#folderSelect").value || null }),
-  });
-  await loadContacts();
-  state.active = state.contacts.find(
-    (contact) => contact.id === state.active.id,
-  );
-  renderContactClassifications();
-  toast("Carpeta actualizada");
+$("#folderSelect").onchange = async (event) => {
+  const select=event.currentTarget,c=state.active;
+  if(!c)return;
+  let folder=select.value||null;
+  select.disabled=true;
+  try{
+    if(folder==="create"){
+      const name=prompt("Nombre de la nueva carpeta")?.trim();
+      if(!name)return;
+      const created=await api("/folders",{method:"POST",body:JSON.stringify({name})});
+      folder=created.id;
+      await loadClassifications();
+      if(state.active?.id!==c.id)return;
+    }
+    const patch=await api("/contacts/"+c.id+"/folder",{method:"PATCH",body:JSON.stringify({folder_id:folder})});
+    Object.assign(c,patch);
+    const row=state.contacts.find(x=>x.id===c.id);
+    if(row)Object.assign(row,patch);
+    if(state.active?.id===c.id)Object.assign(state.active,patch);
+    renderContacts(false);
+    toast(patch.folder_name?"Movido a "+patch.folder_name:"Contacto sin clasificar");
+  }catch(err){toast(err.message)}
+  finally{select.disabled=false;if(state.active)renderContactClassifications()}
 };
 $("#releaseContact").onclick = async () => {
   if (!state.active) return;

@@ -1,0 +1,1527 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inventario · VIEXPERU</title>
+<meta name="theme-color" content="#2f303b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="VIEXPERU">
+<style>
+  :root {
+    /* misma paleta que el panel principal (brand.css): naranja de marca
+       sobre fondo salvia, no el teal genérico que traía este archivo. */
+    --verde:   #f58a1f;
+    --verde-cl:#fff0df;
+    --tinta:   #353642;
+    --suave:   #6d7c78;
+    --borde:   #dce4e1;
+    --fondo:   #dfe8e5;
+    --alerta:  #8a4a00;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--fondo); color: var(--tinta);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  a { color: var(--verde); }
+
+  /* ---------------------------------------------------- armazon */
+  .app { display: grid; grid-template-columns: 232px 1fr; min-height: 100vh; }
+
+  .lado {
+    background: #2f303b; color: #f3e6d8; padding: 18px 0 30px;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .volver {
+    display: block; padding: 0 18px 12px; font-size: 12.5px;
+    color: #c2a98c; text-decoration: none;
+  }
+  .volver:hover { color: #fff; }
+
+  .marca { padding: 0 18px 16px; }
+  .marca b { display: block; font-size: 17px; color: #fff; letter-spacing: .3px; }
+  .marca span { font-size: 12px; color: #c2a98c; }
+
+  .grupo { padding: 14px 18px 5px; font-size: 11px; letter-spacing: .9px;
+           text-transform: uppercase; color: #6d918a; }
+
+  .lado button {
+    display: block; width: 100%; text-align: left; background: none; border: 0;
+    color: #f3e6d8; padding: 9px 18px; font: inherit; font-size: 14px; cursor: pointer;
+    border-left: 3px solid transparent;
+  }
+  .lado button i {
+    display: inline-block; width: 19px; height: 19px; line-height: 19px;
+    margin-right: 9px; text-align: center; border-radius: 50%;
+    background: #4a4b56; color: #d6cabb; font-size: 11px; font-style: normal;
+    font-weight: 700; vertical-align: 1px;
+  }
+  .lado button.on i { background: var(--verde); color: #fff; }
+  .lado button:hover { background: #3f404d; color: #fff; }
+  .lado button.on { background: #3f404d; color: #fff; border-left-color: var(--verde); font-weight: 600; }
+
+  .pie-lado { margin-top: auto; padding: 14px 18px 0; font-size: 12.5px; }
+  .pie-lado a { color: #c2a98c; text-decoration: none; display: block; padding: 3px 0; }
+  .pie-lado a:hover { color: #fff; }
+
+  .vista { padding: 22px 26px 60px; overflow-x: auto; }
+
+  .cabecera { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 4px; }
+  .cabecera h1 { margin: 0; font-size: 21px; }
+  .cabecera .empresa { margin-left: auto; font-size: 13px; color: var(--suave); }
+  .cabecera select {
+    padding: 6px 9px; border: 1px solid #c3cbd4; border-radius: 6px;
+    font: inherit; font-size: 13px; background: #fff; color: var(--tinta);
+  }
+  .bajada { color: var(--suave); font-size: 13.5px; margin: 0 0 18px; }
+
+  /* ---------------------------------------------------- piezas */
+  .tarjeta { background: #fff; border: 1px solid var(--borde); border-radius: 10px;
+             padding: 16px 18px; margin-bottom: 18px; }
+  .tarjeta h2 { margin: 0 0 3px; font-size: 15.5px; }
+  .tarjeta p.nota { margin: 0 0 14px; font-size: 13px; color: var(--suave); }
+
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .kpi { background: #fff; border: 1px solid var(--borde); border-radius: 10px; padding: 13px 15px; }
+  .kpi b { display: block; font-size: 25px; line-height: 1.15; color: var(--verde); }
+  .kpi span { font-size: 12.5px; color: var(--suave); }
+
+  .filtros { display: flex; flex-wrap: wrap; gap: 11px; align-items: flex-end; }
+  .filtros label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--suave); }
+  .filtros input, .filtros select, .campos input, .campos select, .campos textarea {
+    padding: 7px 10px; border: 1px solid #c3cbd4; border-radius: 6px;
+    font: inherit; font-size: 14px; background: #fff; color: var(--tinta);
+  }
+  .filtros input[type="checkbox"], .campos input[type="checkbox"] { width: 16px; height: 16px; }
+
+  button.bt {
+    padding: 8px 16px; border: 0; border-radius: 6px; cursor: pointer;
+    font: inherit; font-size: 14px; background: var(--verde); color: #fff;
+  }
+  button.bt:hover { filter: brightness(1.08); }
+  button.bt.sec { background: #e5e7eb; color: #374151; }
+  button.bt.sec:hover { background: #d8dde3; }
+
+  /* embudo */
+  .emb { display: grid; grid-template-columns: 185px 1fr 140px; gap: 10px;
+         align-items: center; margin-bottom: 6px; font-size: 13.5px; }
+  .emb .barra { background: #eef2f5; border-radius: 5px; height: 22px; overflow: hidden; }
+  .emb .barra i { display: block; height: 100%; background: var(--verde); }
+  .emb .num { font-variant-numeric: tabular-nums; color: #4b5563; font-size: 12.5px; }
+  .emb .fuga { color: var(--alerta); }
+
+  /* tablas */
+  table.tb { width: 100%; border-collapse: collapse; font-size: 13.5px; background: #fff; }
+  table.tb th, table.tb td { border: 1px solid var(--borde); padding: 7px 9px;
+                             text-align: left; vertical-align: top; }
+  table.tb th { background: #f8fafb; font-weight: 600; white-space: nowrap; }
+  table.tb tr.off td { opacity: .5; }
+  table.tb tr.ok td  { background: var(--verde-cl); }
+  table.tb tr.lleno td { background: #fff7ed; }
+  table.tb td.acc { white-space: nowrap; }
+  table.tb td.acc button { background: none; border: 0; cursor: pointer; font: inherit;
+                           font-size: 13.5px; font-weight: 600; padding: 0 6px;
+                           text-decoration: underline; }
+  table.tb td.acc button.ed  { color: var(--verde); }
+  table.tb td.acc button.del { color: #b91c1c; }
+  table.tb td.acc button.ok  { color: #047857; }
+  .et { display: inline-block; padding: 2px 9px; border-radius: 999px;
+        font-size: 12px; font-weight: 600; }
+  .et-pendiente  { background: #fef3c7; color: #92400e; }
+  .et-confirmada { background: #d1fae5; color: #065f46; }
+  .et-cancelada  { background: #f3f4f6; color: #6b7280; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 16px; }
+  .chip {
+    background: #fff; border: 1px solid var(--borde); border-radius: 9px;
+    padding: 8px 14px; cursor: pointer; font: inherit; text-align: left;
+    display: flex; flex-direction: column; min-width: 92px;
+  }
+  .chip b { font-size: 19px; line-height: 1.1; color: var(--tinta); }
+  .chip span { font-size: 12px; color: var(--suave); }
+  .chip:hover { border-color: var(--verde); }
+  .chip.on { border-color: var(--verde); box-shadow: inset 0 0 0 1px var(--verde); }
+  .chip.c-pendiente b  { color: #92400e; }
+  .chip.c-confirmada b { color: #065f46; }
+  .chip.c-cancelada b  { color: var(--suave); }
+  .chip-info { font-size: 12.5px; color: var(--suave); margin-left: 4px; }
+
+  table.tb td.acc button.ver { color: #1d4ed8; }
+
+  .ficha-fondo {
+    position: fixed; inset: 0; background: rgba(53,54,66,.55);
+    display: flex; align-items: flex-start; justify-content: center;
+    padding: 32px 16px; overflow-y: auto; z-index: 50;
+  }
+  .ficha {
+    background: #fff; border-radius: 12px; width: 100%; max-width: 680px;
+    box-shadow: 0 18px 50px rgba(0,0,0,.28); overflow: hidden;
+  }
+  .ficha header {
+    display: flex; align-items: flex-start; gap: 12px;
+    padding: 16px 20px; background: #2f303b; color: #fff;
+  }
+  .ficha header h3 { margin: 0; font-size: 18px; }
+  .ficha header p { margin: 4px 0 0; font-size: 13px; color: #d8c9b0; }
+  .ficha header .cerrar {
+    margin-left: auto; background: none; border: 0; color: #f3e6d8;
+    font-size: 26px; line-height: 1; cursor: pointer;
+  }
+  .ficha-cuerpo { padding: 6px 20px 16px; max-height: 68vh; overflow-y: auto; }
+  .fs { padding: 14px 0; border-bottom: 1px solid var(--borde); }
+  .fs:last-child { border-bottom: 0; }
+  .fs h4 { margin: 0 0 10px; font-size: 12px; letter-spacing: .7px;
+           text-transform: uppercase; color: var(--suave); }
+  .fg { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px 16px; }
+  .fd { display: flex; flex-direction: column; gap: 1px; }
+  .fd span { font-size: 12px; color: var(--suave); }
+  .fd b { font-size: 14.5px; font-weight: 600; word-break: break-word; }
+  .fh { font-size: 13px; color: var(--suave); margin: 0 0 10px; }
+  .ficha footer {
+    display: flex; gap: 10px; justify-content: flex-end;
+    padding: 13px 20px; border-top: 1px solid var(--borde); background: #f8fafb;
+  }
+  .ficha footer .bt { text-decoration: none; display: inline-block; }
+
+  .kpi.kpi-g { background: #ecfdf5; border-color: #a7f3d0; }
+  .barra-g { background: #eef2f5; border-radius: 4px; height: 16px; overflow: hidden; }
+  .barra-g i { display: block; height: 100%; background: var(--verde); }
+  .alerta {
+    background: #fffbeb; border: 1px solid #fde68a; color: #92400e;
+    padding: 11px 14px; border-radius: 8px; margin-bottom: 16px; font-size: 13.5px;
+  }
+
+  .buscador { display: flex; gap: 9px; flex-wrap: wrap; }
+  .buscador input {
+    flex: 1; min-width: 220px; padding: 8px 11px; border: 1px solid #c3cbd4;
+    border-radius: 6px; font: inherit; font-size: 14px; background: #fff; color: var(--tinta);
+  }
+
+  /* formulario de catalogo */
+  .campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+  .campos label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--suave); }
+  .campos label.ancho { grid-column: 1 / -1; }
+  .checks { display: flex; flex-wrap: wrap; gap: 8px 14px; border: 1px solid #c3cbd4;
+            border-radius: 6px; padding: 10px 12px; background: #fff; }
+  .checks label { flex-direction: row; align-items: center; gap: 6px; font-size: 13.5px; color: var(--tinta); }
+
+  .acciones { margin-top: 14px; display: flex; gap: 10px; align-items: center; }
+  .vacio { color: var(--suave); padding: 14px 0; font-size: 14px; }
+  .aviso { padding: 10px 14px; border-radius: 6px; margin-bottom: 14px; display: none; font-size: 14px; }
+  .aviso.ok  { background: var(--verde-cl); color: #065f46; display: block; }
+  .aviso.err { background: #fef2f2; color: #991b1b; display: block; }
+
+  .oculto { display: none !important; }
+
+  /* -------------------------------------- modulo Viajes: manifiesto */
+  .casilla { width: 60px; text-align: center !important; }
+  .check-box { display: inline-block; width: 16px; height: 16px; border: 1.5px solid #6d7c78; border-radius: 3px; }
+  @media print {
+    body * { visibility: hidden; }
+    #manifiesto, #manifiesto * { visibility: visible; }
+    .ficha-fondo { position: static; background: none; padding: 0; }
+    #manifiesto { position: absolute; top: 0; left: 0; width: 100%; max-width: none;
+      box-shadow: none; border-radius: 0; }
+    #manifiesto .ficha-cuerpo { max-height: none; overflow: visible; }
+    #manifiesto header { background: #fff !important; color: #000 !important; }
+    #manifiesto header .cerrar, #manifiesto footer { display: none; }
+  }
+
+  @media (max-width: 820px) {
+    .app { grid-template-columns: 1fr; }
+    .lado { flex-direction: row; flex-wrap: wrap; gap: 0; padding: 10px; }
+    .volver, .marca, .grupo, .pie-lado { width: 100%; padding: 6px 10px; }
+    .lado button { width: auto; border-left: 0; border-bottom: 3px solid transparent; }
+    .lado button.on { border-left: 0; border-bottom-color: var(--verde); }
+    .vista { padding: 16px 12px 40px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="lado">
+    <a class="volver" href="__APP_BASE__/ia">Atención IA</a>
+    <a class="volver" href="__APP_BASE__/">← Volver al inicio</a>
+    <div class="marca"><b>VIEXPERU</b><span>Inventario de viajes</span></div>
+
+    <div class="grupo">Comercial</div>
+    <button type="button" data-sec="resumen" class="on">Resumen</button>
+    <button type="button" data-sec="conversaciones">Conversaciones</button>
+    <button type="button" data-sec="reservas">Reservas</button>
+    <button type="button" data-sec="viajes">Viajes</button>
+    <button type="button" data-sec="clientes">Clientes</button>
+    <button type="button" data-sec="ganancias">Ganancias</button>
+
+    <div class="grupo">Inventario · crear en este orden</div>
+    <button type="button" data-sec="destinos"><i>1</i>Destinos</button>
+    <button type="button" data-sec="puntos"><i>2</i>Puntos de recojo</button>
+    <button type="button" data-sec="horarios"><i>3</i>Horarios</button>
+    <button type="button" data-sec="paquetes"><i>4</i>Paquetes</button>
+    <button type="button" data-sec="salidas"><i>5</i>Salidas y cupos</button>
+
+    <div class="grupo">Operación</div>
+    <button type="button" data-sec="vehiculos">Vehículos</button>
+    <button type="button" data-sec="personal">Choferes y guías</button>
+
+    <div class="pie-lado">
+      <a href="/chat.php" target="_blank" rel="noopener">Ver el chat ↗</a>
+    </div>
+  </nav>
+
+  <main class="vista">
+    <div class="cabecera">
+      <h1 id="titulo">Resumen</h1>
+      <span class="empresa" id="empWrap" style="display:none">
+        Empresa <select id="empresaSel"></select>
+      </span>
+    </div>
+    <p class="bajada" id="bajada"></p>
+    <div id="aviso" class="aviso"></div>
+
+    <!-- filtros: solo en resumen y conversaciones -->
+    <div class="tarjeta oculto" id="cajaFiltros">
+      <div class="filtros">
+        <label>Periodo<select id="fPeriodo">
+          <option value="hoy">Hoy</option>
+          <option value="ayer">Ayer</option>
+          <option value="7">Últimos 7 días</option>
+          <option value="30">Últimos 30 días</option>
+          <option value="todo">Todo</option>
+          <option value="rango">Rango personalizado</option>
+        </select></label>
+        <label>Desde<input type="date" id="fDesde"></label>
+        <label>Hasta<input type="date" id="fHasta"></label>
+        <label>Zona<select id="fZona"><option value="">Todas</option></select></label>
+        <label>Destino<select id="fDestino"><option value="">Todos</option></select></label>
+        <label>Llegó al menos a<select id="fEtapa"><option value="">Cualquier etapa</option></select></label>
+        <label>Resultado<select id="fResultado"></select></label>
+        <label>Origen<select id="fPrueba"><option value="">Todos</option><option value="0">Solo reales</option><option value="1">Solo pruebas</option></select></label>
+        <label>Reserva<select id="fCompletado">
+          <option value="">Todos</option>
+          <option value="0">Sin reservar</option>
+          <option value="1">Reservaron</option>
+        </select></label>
+        <label style="flex-direction:row;align-items:center;gap:6px;padding-bottom:7px">
+          <input type="checkbox" id="fTel"> Solo con teléfono
+        </label>
+        <button type="button" class="bt" id="btnAplicar">Aplicar</button>
+        <button type="button" class="bt sec" id="btnLimpiar">Limpiar</button>
+        <button type="button" class="bt sec oculto" id="btnCsv">Descargar CSV</button>
+      </div>
+    </div>
+
+    <div id="cuerpo"></div>
+  </main>
+</div>
+<script>
+
+
+const BASE = '__APP_BASE__';
+const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v == null ? '' : v).replace(/[&<>"]/g, (c) =>
+  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+let empresaId = null;
+let seccion   = 'resumen';
+let editandoId = 0;
+let refs = {};            // catalogos de apoyo para selects y casillas
+let ultimasSesiones = [];
+let seccionPrevia = null;   // para no repisar el periodo al refrescar
+let resBusqueda = '';       // texto buscado en Reservas
+let resEstado   = '';       // estado filtrado en Reservas
+let resPeriodo  = '';       // '' | 'hoy' | 'semana' | 'mes' | 'fecha' — sobre la fecha de VIAJE
+let resFecha    = '';       // fecha elegida cuando resPeriodo === 'fecha'
+let resCreadoPeriodo = ''; // idem, sobre la fecha en que se REGISTRO la reserva — por defecto "Hoy"
+let resCreadoFecha   = '';
+const resultados={sin_interes:'No interesado',vencida:'Reserva vencida',activa:'En conversación',cotizada:'Cotización enviada',esperando:'Esperando confirmación',derivada:'Derivado a un asesor',pendiente:'Reserva pendiente',reservada:'Reserva confirmada',vendida:'Venta cerrada',cancelada:'Cancelada',cerrada:'Conversación cerrada',abandono:'Abandono por inactividad',simulada:'Simulación completada'};
+const opcionesResultado='<option value="">Todos los resultados</option>'+Object.entries(resultados).map(([v,t])=>'<option value="'+v+'">'+t+'</option>').join('');
+document.getElementById('fResultado').innerHTML=opcionesResultado;
+let cliResultado='';
+let cliSegmento = '';       // segmento filtrado en Clientes
+let cliBusqueda = '';       // texto buscado en Clientes
+let cliSel      = new Set();// telefonos marcados para armar una lista
+let cliEtapas   = new Set();// etapas marcadas en el checklist de Clientes (numeros)
+let etapasLista = [];       // [{etapa, titulo}, ...] — se llena en cargarFiltros()
+let viajesLista = [];       // ultimas salidas cargadas en Viajes (para abrir su manifiesto sin re-pedir)
+
+/* ------------------------------------------------------------- secciones */
+
+const CATALOGOS = {
+  destinos: {
+    titulo: 'Destinos', etiqueta: 'destino', endpoint: '/inventario/destinos',
+    bajada: 'Paso 1 de 5 · La ficha del lugar: nombre, zona y descripción. El precio y los cupos no van aquí: el precio es del paquete y los cupos de cada salida.',
+    campos: [
+      { k: 'nombre',      t: 'Destino',     tipo: 'text' },
+      { k: 'zona',        t: 'Zona',        tipo: 'zona' },
+      { k: 'region',      t: 'Región',      tipo: 'text' },
+      { k: 'duracion',    t: 'Duración',    tipo: 'text' },
+      { k: 'descripcion', t: 'Descripción', tipo: 'area', soloForm: true },
+      { k: 'activo',      t: 'Activo',      tipo: 'bool' },
+    ],
+  },
+  puntos: {
+    titulo: 'Puntos de recojo', etiqueta: 'punto', endpoint: '/inventario/puntos',
+    bajada: 'Paso 2 de 5 · Tus paraderos de embarque. Si ya están creados, sáltate este paso.',
+    campos: [
+      { k: 'nombre',     t: 'Punto',      tipo: 'text' },
+      { k: 'referencia', t: 'Referencia', tipo: 'text', soloForm: true },
+      { k: 'distrito',   t: 'Distrito',   tipo: 'text' },
+      { k: 'activo',     t: 'Activo',     tipo: 'bool' },
+    ],
+  },
+  horarios: {
+    titulo: 'Horarios', etiqueta: 'horario', endpoint: '/inventario/horarios',
+    bajada: 'Paso 3 de 5 · Tus horas de salida. Si ya están creadas, sáltate este paso. Deja la hora vacía para un horario flexible.',
+    campos: [
+      { k: 'etiqueta',    t: 'Etiqueta', tipo: 'text' },
+      { k: 'hora_salida', t: 'Hora',     tipo: 'hora' },
+      { k: 'activo',      t: 'Activo',   tipo: 'bool' },
+    ],
+  },
+  paquetes: {
+    titulo: 'Paquetes', etiqueta: 'paquete', endpoint: '/inventario-paquetes',
+    bajada: 'Paso 4 de 5 · Aquí nace lo vendible: un destino + sus puntos de recojo válidos + su precio. La hora se elige al crear cada salida.',
+    campos: [
+      { k: 'nombre',     t: 'Paquete',    tipo: 'text' },
+      { k: 'destino_id', t: 'Destino',    tipo: 'select', fuente: 'destinos' },
+      { k: 'precio',     t: 'Precio venta S/',  tipo: 'decimal' },
+      { k: 'costo',      t: 'Costo S/',   tipo: 'decimal' },
+      { k: 'puntos',     t: 'Puntos de recojo permitidos', tipo: 'checks', fuente: 'puntos' },
+      { k: 'notas',      t: 'Notas',      tipo: 'area', soloForm: true },
+      { k: 'activo',     t: 'Activo',     tipo: 'bool' },
+    ],
+  },
+  salidas: {
+    titulo: 'Salidas y cupos', etiqueta: 'salida', endpoint: '/inventario-salidas',
+    bajada: 'Paso 5 de 5 · Las fechas en que sale cada paquete, con sus cupos. Sin salidas el chat no puede ofrecer nada. El carro, el chofer y el guía son opcionales: puedes asignarlos después.',
+    campos: [
+      { k: 'paquete_id',   t: 'Paquete', tipo: 'select', fuente: 'paquetes' },
+      { k: 'fecha',        t: 'Fecha',   tipo: 'fecha' },
+      { k: 'horario_id',   t: 'Horario', tipo: 'select', fuente: 'horarios' },
+      { k: 'cupos_total',  t: 'Cupos',   tipo: 'entero' },
+      { k: 'vehiculo_id',  t: 'Carro',   tipo: 'select', fuente: 'vehiculos' },
+      { k: 'conductor_id', t: 'Chofer',  tipo: 'select', fuente: 'conductores' },
+      { k: 'guia_id',      t: 'Guía',    tipo: 'select', fuente: 'guias' },
+      { k: 'activo',       t: 'Activa',  tipo: 'bool' },
+    ],
+    extra: [
+      { k: 'cupos_tomados', t: 'Vendidos' },
+      { k: 'disponibles',   t: 'Libres' },
+    ],
+  },
+  vehiculos: {
+    titulo: 'Vehículos', etiqueta: 'vehículo', endpoint: '/inventario/vehiculos',
+    bajada: 'Los carros en que viajan tus grupos. Una vez registrados, los asignas a cada salida.',
+    campos: [
+      { k: 'placa',        t: 'Placa',          tipo: 'text' },
+      { k: 'tipo',         t: 'Tipo',           tipo: 'opciones', lista: [
+          { v: 'Bus', t: 'Bus' }, { v: 'Minibús', t: 'Minibús' }, { v: 'Van', t: 'Van' },
+          { v: 'Custer', t: 'Custer' }, { v: 'Auto', t: 'Auto' } ] },
+      { k: 'marca_modelo', t: 'Marca y modelo', tipo: 'text' },
+      { k: 'capacidad',    t: 'Asientos',       tipo: 'entero' },
+      { k: 'proveedor',    t: 'Proveedor',      tipo: 'text' },
+      { k: 'contacto',     t: 'Contacto',       tipo: 'text', soloForm: true },
+      { k: 'notas',        t: 'Notas',          tipo: 'area', soloForm: true },
+      { k: 'activo',       t: 'Activo',         tipo: 'bool' },
+    ],
+  },
+  personal: {
+    titulo: 'Choferes y guías', etiqueta: 'persona', endpoint: '/inventario/personal',
+    bajada: 'Quién maneja y quién acompaña. El mismo registro sirve para los tres roles: solo cambia el rol.',
+    campos: [
+      { k: 'nombre',   t: 'Nombre',   tipo: 'text' },
+      { k: 'rol',      t: 'Rol',      tipo: 'opciones', lista: [
+          { v: 'conductor', t: 'Chofer' }, { v: 'guia', t: 'Guía' },
+          { v: 'coordinador', t: 'Coordinador' } ] },
+      { k: 'telefono', t: 'Teléfono', tipo: 'text' },
+      { k: 'dni',      t: 'DNI',      tipo: 'text' },
+      { k: 'licencia', t: 'Licencia', tipo: 'text', soloForm: true },
+      { k: 'notas',    t: 'Notas',    tipo: 'area', soloForm: true },
+      { k: 'activo',   t: 'Activo',   tipo: 'bool' },
+    ],
+  },
+};
+
+const TITULOS = {
+  resumen:        ['Resumen', 'Cómo viene la operación y dónde se cae la conversación.'],
+  conversaciones: ['Conversaciones', 'Cada chat, hasta dónde llegó y a quién puedes recontactar.'],
+  ganancias:      ['Ganancias', 'Venta menos costo, mes a mes. Solo cuentan las reservas confirmadas.'],
+  reservas:       ['Reservas', 'Lo vendido por el chat. Nacen como pendiente: confirma cuando el cliente pague. Cancelar devuelve los cupos al inventario.'],
+  clientes:       ['Clientes', 'Cada persona con todo su historial. Marca a quienes quieras y arma una lista de difusión para promocionarles.'],
+  viajes:         ['Viajes', 'Tus próximos paquetes vendidos, de hoy en adelante. Abre el manifiesto de cada uno para imprimir la lista de pasajeros.'],
+};
+
+// Como se lee cada segmento en pantalla.
+const SEGMENTOS = {
+  activo:      ['Activos', 'Viajaron hace poco'],
+  enfriandose: ['Enfriándose', 'Hace unos meses que no viajan'],
+  dormido:     ['Dormidos', 'Hace mucho que no viajan'],
+  interesado:  ['Interesados', 'Preguntaron y nunca compraron'],
+};
+
+/* ------------------------------------------------------------- utilidades */
+
+function cabeceras(extra) {
+  const h = Object.assign({}, extra || {});
+  if (empresaId) h['x-empresa-id'] = String(empresaId);
+  return h;
+}
+
+function aviso(texto, tipo) {
+  const m = $('aviso');
+  m.textContent = texto;
+  m.className = 'aviso ' + tipo;
+  if (tipo === 'ok') setTimeout(() => { m.className = 'aviso'; }, 4000);
+}
+
+async function pedir(ruta, opciones) {
+  return fetch(`${BASE}/api${ruta}`, Object.assign({
+    credentials: 'same-origin', headers: cabeceras(),
+  }, opciones || {}));
+}
+
+const rotulo = (f) => f.nombre || f.etiqueta
+  || (f.placa ? `${f.placa}${f.capacidad ? ` · ${f.capacidad} asientos` : ''}` : '')
+  || `#${f.id}`;
+
+/** Fecha local en formato YYYY-MM-DD (no UTC: el dia debe ser el de Lima). */
+function hoyISO(desplazamiento) {
+  return new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Lima'}).format(new Date(Date.now()+(desplazamiento||0)*86400000));
+}
+
+function fechaISO(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** Traduce un periodo ('hoy'|'semana'|'mes'|'fecha'|'') a [desde, hasta].
+ *  Se usa para los dos filtros de Reservas: fecha de viaje y fecha de
+ *  registro de la reserva — misma logica, distinta columna en el backend. */
+function rangoPeriodo(periodo, fechaEspecifica) {
+  const hoy = new Date();
+  if (periodo === 'hoy') { const h = fechaISO(hoy); return [h, h]; }
+  if (periodo === 'semana') {
+    const dow = (hoy.getDay() + 6) % 7; // lunes=0 ... domingo=6
+    const lunes = new Date(hoy); lunes.setDate(hoy.getDate() - dow);
+    const domingo = new Date(lunes); domingo.setDate(lunes.getDate() + 6);
+    return [fechaISO(lunes), fechaISO(domingo)];
+  }
+  if (periodo === 'mes') {
+    const inicio = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
+    const fin = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0);
+    return [fechaISO(inicio), fechaISO(fin)];
+  }
+  if (periodo === 'fecha' && fechaEspecifica) return [fechaEspecifica, fechaEspecifica];
+  return ['', ''];
+}
+
+/** Traduce el periodo elegido a las dos fechas que usa la consulta. */
+function aplicarPeriodo() {
+  const v = $('fPeriodo').value;
+  const personalizado = (v === 'rango');
+  $('fDesde').parentElement.style.display = personalizado ? '' : 'none';
+  $('fHasta').parentElement.style.display = personalizado ? '' : 'none';
+  if (personalizado) return;
+
+  if (v === 'todo')      { $('fDesde').value = '';            $('fHasta').value = ''; }
+  else if (v === 'hoy')  { $('fDesde').value = hoyISO(0);     $('fHasta').value = hoyISO(0); }
+  else if (v === 'ayer') { $('fDesde').value = hoyISO(-1);    $('fHasta').value = hoyISO(-1); }
+  else                   { $('fDesde').value = hoyISO(-Number(v)); $('fHasta').value = hoyISO(0); }
+}
+
+function parametros() {
+  const p = new URLSearchParams();
+  if ($('fDesde').value)      p.set('desde', $('fDesde').value);
+  if ($('fHasta').value)      p.set('hasta', $('fHasta').value);
+  if ($('fZona').value)       p.set('zona', $('fZona').value);
+  if ($('fDestino').value)    p.set('destino', $('fDestino').value);
+  if ($('fEtapa').value)      p.set('etapa_min', $('fEtapa').value);
+  if ($('fResultado').value) p.set('resultado',$('fResultado').value);
+  if ($('fPrueba').value) p.set('prueba',$('fPrueba').value);
+  if ($('fCompletado').value) p.set('completado', $('fCompletado').value);
+  if ($('fTel').checked)      p.set('con_telefono', '1');
+  return p.toString();
+}
+
+async function pedirReporte(ruta) {
+  const q = parametros();
+  const r = await pedir(`${ruta}${q ? '?' + q : ''}`);
+  if (!r.ok) throw new Error('fallo');
+  return r.json();
+}
+
+async function cargarRefs() {
+  const fuentes = {
+    destinos: '/inventario/destinos', puntos: '/inventario/puntos',
+    horarios: '/inventario/horarios', paquetes: '/inventario-paquetes',
+    vehiculos: '/inventario/vehiculos', personal: '/inventario/personal',
+  };
+  for (const [nombre, ruta] of Object.entries(fuentes)) {
+    try { const r = await pedir(ruta); refs[nombre] = r.ok ? await r.json() : []; }
+    catch (e) { refs[nombre] = []; }
+  }
+  // Conductores y guias viven en la misma tabla; los selects de la salida
+  // necesitan verlos separados por rol.
+  const gente = refs.personal || [];
+  refs.conductores = gente.filter((x) => x.rol === 'conductor');
+  refs.guias = gente.filter((x) => x.rol === 'guia' || x.rol === 'coordinador');
+}
+
+/* --------------------------------------------------------------- resumen */
+
+async function verResumen() {
+  try {
+    const [resumen, embudo] = await Promise.all([
+      pedirReporte('/inventario-reportes/resumen'),
+      pedirReporte('/inventario-reportes/embudo'),
+    ]);
+
+    const tarjetas = [
+      [resumen.conversaciones, 'Conversaciones'],
+      [resumen.reservas, 'Reservas cerradas'],
+      [resumen.conversion + '%', 'Conversión'],
+      [resumen.con_telefono, 'Dejaron teléfono'],
+      [resumen.esperando, 'Esperando confirmación'],[resumen.abandonos, 'Abandono por inactividad'],[resumen.recuperables, 'Recuperables sin baja ni prueba'],
+    ];
+
+    let html = '<div class="kpis">' + tarjetas
+      .map(([n, t]) => `<div class="kpi"><b>${esc(n)}</b><span>${esc(t)}</span></div>`).join('') + '</div>';
+
+    html += '<div class="tarjeta"><h2>Embudo de conversación</h2>'
+          + '<p class="nota">Cada barra cuenta los datos registrados, independientemente del orden. Se considera abandono tras 24 horas sin respuesta del cliente.</p>';
+    if (!embudo.total) {
+      html += '<p class="vacio">Sin conversaciones en este rango.</p>';
+    } else {
+      const tope = embudo.embudo[0].llegaron || 1;
+      html += embudo.embudo.map((e, i) => {
+        const previo = i ? embudo.embudo[i - 1].llegaron : e.llegaron;
+        const fuga = e.abandonaron;
+        return `<div class="emb"><span>${esc(e.titulo)}</span>
+          <div class="barra"><i style="width:${Math.round((e.llegaron / tope) * 100)}%"></i></div>
+          <span class="num">${e.llegaron} · ${e.pct}%${fuga > 0 ? ` <span class="fuga">${fuga} abandonos</span>` : ''}</span>
+        </div>`;
+      }).join('');
+    }
+    html += '</div>';
+
+    html += '<div class="tarjeta"><h2>Interés por destino</h2>'
+          + '<p class="nota">Qué piden más y cuánto de eso termina en reserva.</p>';
+    html += resumen.porDestino.length
+      ? `<table class="tb"><thead><tr><th>Destino</th><th>Interesados</th><th>Reservas</th><th>Conversión</th></tr></thead><tbody>${
+          resumen.porDestino.map((x) => {
+            const pct = x.interesados ? Math.round((x.reservas / x.interesados) * 1000) / 10 : 0;
+            return `<tr><td>${esc(x.destino)}</td><td>${x.interesados}</td><td>${x.reservas}</td><td>${pct}%</td></tr>`;
+          }).join('')}</tbody></table>`
+      : '<p class="vacio">Todavía nadie eligió destino.</p>';
+    html += '</div>';
+
+    $('cuerpo').innerHTML = html;
+  } catch (e) {
+    $('cuerpo').innerHTML = '<p class="vacio">No se pudieron cargar los reportes.</p>';
+  }
+}
+
+/* -------------------------------------------------------- conversaciones */
+
+async function verConversaciones() {
+  ultimasSesiones=[];
+  try {
+    const filas = await pedirReporte('/inventario-reportes/sesiones');
+    ultimasSesiones = filas;
+    if (!filas.length) {
+      $('cuerpo').innerHTML = '<p class="vacio">Ninguna conversación con esos filtros.</p>';
+      return;
+    }
+    $('cuerpo').innerHTML = `<div class="tarjeta"><h2>Conversaciones <small style="color:#6b7280;font-weight:400">(${filas.length})</small></h2>
+      <p class="nota">El abandono requiere 24 horas sin respuesta del cliente. Usa Clientes para crear una lista filtrada. Las pruebas y bajas quedan excluidas.</p>
+      <table class="tb"><thead><tr>
+        <th>Fecha</th><th>Etapa</th><th>Nombre</th><th>Teléfono</th><th>Zona</th>
+        <th>Destino</th><th>Viaja</th><th>Psj</th><th>Resultado</th></tr></thead><tbody>${
+        filas.map((f) => `<tr class="${Number(f.completado) ? 'ok' : ''}">
+          <td>${esc(String(f.creado).replace('T', ' ').slice(0, 16))}</td>
+          <td>${esc(f.etapa)}· ${esc(f.etapa_nombre)}</td>
+          <td>${esc(f.nombre)}</td><td>${esc(f.telefono)}</td><td>${esc(f.zona)}</td>
+          <td>${esc(f.destino)}</td><td>${esc(f.fecha_viaje)}</td><td>${esc(f.pasajeros)}</td>
+          <td>${esc(resultados[f.resultado]||'En conversación')+(f.reserva_id?' #'+esc(f.reserva_id):'')}</td>
+        </tr>`).join('')}</tbody></table></div>`;
+  } catch (e) {
+    $('cuerpo').innerHTML = '<p class="vacio">No se pudieron cargar las conversaciones.</p>';
+  }
+}
+
+/* -------------------------------------------------------------- ganancias */
+
+let ganBase = 'viaje';       // 'viaje' o 'reserva'
+let ganPendientes = false;   // incluir reservas sin pagar
+
+const soles = (n) => 'S/ ' + Number(n || 0).toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+function mesBonito(ym) {
+  const [a, m] = String(ym).split('-');
+  const meses = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio',
+                 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  return `${meses[Number(m) - 1]} ${a}`;
+}
+
+async function verGanancias() {
+  const q = new URLSearchParams(parametros());
+  q.set('base', ganBase);
+  if ($('fPrueba').value) q.set('prueba',$('fPrueba').value);
+  if (ganPendientes) q.set('incluir_pendientes', '1');
+
+  const r = await pedir(`/inventario-reportes/ganancias?${q}`);
+  if (!r.ok) { $('cuerpo').innerHTML = '<p class="vacio">No se pudieron calcular las ganancias.</p>'; return; }
+  const d = await r.json();
+  const t = d.total;
+
+  let html = '';
+
+  // Aviso honesto: sin costo cargado la ganancia saldria inflada.
+  if (d.sin_costo > 0) {
+    html += `<div class="alerta">Hay ${d.sin_costo} paquete(s) activos sin costo cargado.
+      Sus ventas se cuentan como ganancia pura, así que el total está inflado.
+      Ponles su costo en <b>Paquetes</b>.</div>`;
+  }
+
+  html += '<div class="kpis">'
+    + `<div class="kpi"><b>${soles(t.ventas)}</b><span>Ventas</span></div>`
+    + `<div class="kpi"><b>${soles(t.costos)}</b><span>Costos</span></div>`
+    + `<div class="kpi kpi-g"><b>${soles(t.ganancia)}</b><span>Ganancia</span></div>`
+    + `<div class="kpi"><b>${t.margen}%</b><span>Margen</span></div>`
+    + `<div class="kpi"><b>${t.pasajeros || 0}</b><span>Pasajeros</span></div>`
+    + '</div>';
+
+  html += `<div class="tarjeta"><div class="filtros">
+      <label>Contar por<select id="ganBase">
+        <option value="viaje"${ganBase === 'viaje' ? ' selected' : ''}>Fecha de viaje</option>
+        <option value="reserva"${ganBase === 'reserva' ? ' selected' : ''}>Fecha de reserva</option>
+      </select></label>
+      <label style="flex-direction:row;align-items:center;gap:6px;padding-bottom:7px">
+        <input type="checkbox" id="ganPend"${ganPendientes ? ' checked' : ''}> Incluir pendientes de pago
+      </label>
+      <span class="chip-info">Por cobrar: ${d.pendiente.reservas} reserva(s) ·
+        ${soles(d.pendiente.ventas)} en ventas · ${soles(d.pendiente.ganancia)} de ganancia</span>
+    </div></div>`;
+
+  html += '<div class="tarjeta"><h2>Mes a mes</h2>'
+        + '<p class="nota">La barra compara la ganancia de cada mes contra el mejor del periodo.</p>';
+  if (!d.meses.length) {
+    html += '<p class="vacio">Sin ventas en este periodo.</p>';
+  } else {
+    const tope = Math.max(...d.meses.map((m) => Number(m.ganancia))) || 1;
+    html += `<table class="tb"><thead><tr><th>Mes</th><th>Reservas</th><th>Psj</th>
+      <th>Ventas</th><th>Costos</th><th>Ganancia</th><th>Margen</th><th style="width:150px"></th>
+      </tr></thead><tbody>${
+      d.meses.map((m) => {
+        const mg = Number(m.ventas) ? Math.round((Number(m.ganancia) / Number(m.ventas)) * 1000) / 10 : 0;
+        return `<tr><td>${esc(mesBonito(m.mes))}</td><td>${m.reservas}</td><td>${m.pasajeros}</td>
+          <td>${soles(m.ventas)}</td><td>${soles(m.costos)}</td>
+          <td><b>${soles(m.ganancia)}</b></td><td>${mg}%</td>
+          <td><div class="barra-g"><i style="width:${Math.round((Number(m.ganancia) / tope) * 100)}%"></i></div></td></tr>`;
+      }).join('')}</tbody></table>`;
+  }
+  html += '</div>';
+
+  html += '<div class="tarjeta"><h2>Ganancia por destino</h2>';
+  html += d.porDestino.length
+    ? `<table class="tb"><thead><tr><th>Destino</th><th>Reservas</th><th>Psj</th>
+       <th>Ventas</th><th>Ganancia</th></tr></thead><tbody>${
+       d.porDestino.map((x) => `<tr><td>${esc(x.destino)}</td><td>${x.reservas}</td>
+         <td>${x.pasajeros}</td><td>${soles(x.ventas)}</td><td><b>${soles(x.ganancia)}</b></td></tr>`).join('')
+       }</tbody></table>`
+    : '<p class="vacio">Sin datos.</p>';
+  html += '</div>';
+
+  $('cuerpo').innerHTML = html;
+
+  $('ganBase').addEventListener('change', () => { ganBase = $('ganBase').value; verGanancias(); });
+  $('ganPend').addEventListener('change', () => { ganPendientes = $('ganPend').checked; verGanancias(); });
+}
+
+/* ------------------------------------------------------------- viajes */
+// "Viajes" = proximas salidas (fecha >= hoy) que ya tienen al menos un
+// pasajero vendido. Cada fila abre su manifiesto: la hoja imprimible
+// para pasar lista el dia del viaje.
+
+async function verViajes() {
+  const r = await pedir('/inventario-salidas?desde=1&con_ventas=1');
+  if (!r.ok) { $('cuerpo').innerHTML = '<p class="vacio">No se pudieron cargar los viajes.</p>'; return; }
+  viajesLista = await r.json();
+
+  if (!viajesLista.length) {
+    $('cuerpo').innerHTML = '<p class="vacio">No hay próximos viajes con pasajeros vendidos.</p>';
+    return;
+  }
+
+  $('cuerpo').innerHTML = `<div class="tarjeta"><h2>Próximos viajes <small style="color:#6b7280;font-weight:400">(${viajesLista.length})</small></h2>
+    <p class="nota">Paquetes vendidos de hoy en adelante. Abre el manifiesto para ver e imprimir la lista de pasajeros.</p>
+    <table class="tb"><thead><tr>
+      <th>Fecha</th><th>Horario</th><th>Paquete</th><th>Destino</th><th>Chofer</th><th>Guía</th><th>Vendidos</th><th></th>
+    </tr></thead><tbody>${
+      viajesLista.map((s) => `<tr>
+        <td>${esc(String(s.fecha).slice(0, 10))}</td>
+        <td>${esc(s.horario || '—')}</td>
+        <td>${esc(s.paquete_nombre)}</td>
+        <td>${esc(s.destino_nombre)}</td>
+        <td>${esc(s.conductor_nombre || '—')}</td>
+        <td>${esc(s.guia_nombre || '—')}</td>
+        <td>${s.cupos_tomados}/${s.cupos_total}</td>
+        <td class="acc"><button type="button" class="ver" data-manifiesto="${s.id}">Ver manifiesto</button></td>
+      </tr>`).join('')
+    }</tbody></table></div>`;
+
+  $('cuerpo').querySelectorAll('[data-manifiesto]').forEach((b) => {
+    b.addEventListener('click', () => verManifiesto(Number(b.dataset.manifiesto)));
+  });
+}
+
+async function verManifiesto(salidaId) {
+  cerrarFicha();
+  const s = viajesLista.find((x) => Number(x.id) === salidaId);
+  if (!s) { aviso('No se encontró ese viaje.', 'err'); return; }
+
+  const r = await pedir(`/inventario-reservas?salida_id=${salidaId}`);
+  const pasajeros = r.ok ? (await r.json()).filas : [];
+  const totalPax = pasajeros.filter((p) => p.estado !== 'cancelada')
+    .reduce((a, p) => a + Number(p.pasajeros), 0);
+  const fechaBonita = new Date(`${String(s.fecha).slice(0, 10)}T00:00:00`)
+    .toLocaleDateString('es-PE', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+
+  const vehiculo = s.vehiculo_placa
+    ? `${s.vehiculo_placa}${s.vehiculo_capacidad ? ' · ' + s.vehiculo_capacidad + ' asientos' : ''}` : '';
+  const chofer = s.conductor_nombre
+    ? `${s.conductor_nombre}${s.conductor_telefono ? ' · ' + s.conductor_telefono : ''}` : '';
+  const guia = s.guia_nombre
+    ? `${s.guia_nombre}${s.guia_telefono ? ' · ' + s.guia_telefono : ''}` : '';
+
+  const html = `
+    <div class="ficha-fondo" id="ficha">
+      <div class="ficha" id="manifiesto" role="dialog" aria-label="Manifiesto de pasajeros">
+        <header>
+          <div>
+            <h3>${esc(s.destino_nombre)} — ${esc(s.paquete_nombre)}</h3>
+            <p>${esc(fechaBonita)}${s.horario ? ' · ' + esc(s.horario) : ''}</p>
+          </div>
+          <button type="button" class="cerrar" id="manifiestoX" aria-label="Cerrar">&times;</button>
+        </header>
+        <div class="ficha-cuerpo">
+          <section class="fs">
+            <h4>Datos del viaje</h4>
+            <div class="fg">
+              ${filaDato('Vehículo', vehiculo)}
+              ${filaDato('Chofer', chofer)}
+              ${filaDato('Guía', guia)}
+              ${filaDato('Cupos vendidos', `${s.cupos_tomados} de ${s.cupos_total}`)}
+              ${filaDato('Pasajeros confirmados', String(totalPax))}
+            </div>
+          </section>
+          <section class="fs">
+            <h4>Lista de pasajeros</h4>
+            ${pasajeros.length ? `<table class="tb"><thead><tr>
+                <th>#</th><th>Cliente</th><th>Teléfono</th><th>Pax</th><th>Recojo</th><th>Estado</th><th>Asistió</th>
+              </tr></thead><tbody>${
+                pasajeros.map((p, i) => `<tr class="${p.estado === 'cancelada' ? 'off' : ''}">
+                  <td>${i + 1}</td><td>${esc(p.nombre)}</td><td>${esc(p.telefono)}</td>
+                  <td>${p.pasajeros}</td><td>${esc(p.punto_nombre || '—')}</td>
+                  <td><span class="et et-${esc(p.estado)}">${esc(p.estado)}</span></td>
+                  <td class="casilla"><span class="check-box"></span></td>
+                </tr>`).join('')
+              }</tbody></table>` : '<p class="vacio">Sin pasajeros registrados.</p>'}
+          </section>
+        </div>
+        <footer>
+          <button type="button" class="bt" id="manifiestoImprimir">Imprimir</button>
+          <button type="button" class="bt sec" id="manifiestoCerrar">Cerrar</button>
+        </footer>
+      </div>
+    </div>`;
+
+  document.body.insertAdjacentHTML('beforeend', html);
+  $('manifiestoX').addEventListener('click', cerrarFicha);
+  $('manifiestoCerrar').addEventListener('click', cerrarFicha);
+  $('manifiestoImprimir').addEventListener('click', () => window.print());
+  $('ficha').addEventListener('click', (ev) => { if (ev.target.id === 'ficha') cerrarFicha(); });
+}
+
+/* ------------------------------------------------------ ficha del cliente */
+
+function filaDato(etiqueta, valor) {
+  if (!valor && valor !== 0) return '';
+  return `<div class="fd"><span>${esc(etiqueta)}</span><b>${esc(valor)}</b></div>`;
+}
+
+function cerrarFicha() {
+  const d = $('ficha');
+  if (d) d.remove();
+}
+
+async function verFicha(id) {
+  cerrarFicha();
+  const r = await pedir(`/inventario-reservas/${id}/ficha`);
+  if (!r.ok) { aviso('No se pudo abrir la ficha.', 'err'); return; }
+  const { reserva: v, sesion, historial, resumen_cliente: rc } = await r.json();
+
+  const total = (Number(v.importe_final ?? (Number(v.precio) * Number(v.pasajeros)))).toFixed(2);
+  // El telefono se normaliza para armar el enlace a WhatsApp.
+  const tel = String(v.telefono || '').replace(/\D+/g, '');
+  const wa = !v.es_prueba&&tel ? `https://wa.me/${tel.length <= 9 ? '51' + tel : tel}` : '';
+
+  const bloque = (titulo, cuerpo) => cuerpo.trim()
+    ? `<section class="fs"><h4>${titulo}</h4><div class="fg">${cuerpo}</div></section>` : '';
+
+  const html = `
+    <div class="ficha-fondo" id="ficha">
+      <div class="ficha" role="dialog" aria-label="Ficha del cliente">
+        <header>
+          <div>
+            <h3>${esc(v.nombre || 'Sin nombre')}</h3>
+            <p>Reserva #${v.id} · <span class="et et-${esc(v.estado)}">${esc(v.estado)}</span></p>
+          </div>
+          <button type="button" class="cerrar" id="fichaX" aria-label="Cerrar">&times;</button>
+        </header>
+
+        <div class="ficha-cuerpo">
+          ${bloque('Contacto',
+            filaDato('Teléfono', v.telefono) +
+            filaDato('Emergencia', sesion && sesion.contacto_emergencia) +
+            filaDato('DNI', sesion && sesion.dni) +
+            filaDato('Edad', sesion && sesion.edad))}
+
+          ${bloque('Ubicación',
+            filaDato('Departamento', sesion && sesion.departamento) +
+            filaDato('Provincia', sesion && sesion.provincia) +
+            filaDato('Distrito', sesion && sesion.distrito) +
+            filaDato('Dirección', sesion && sesion.direccion))}
+
+          ${bloque('El viaje',
+            filaDato('Destino', v.destino_nombre) +
+            filaDato('Zona', v.zona) +
+            filaDato('Paquete', v.paquete_nombre) +
+            filaDato('Fecha', String(v.fecha).slice(0, 10)) +
+            filaDato('Horario', v.horario) +
+            filaDato('Duración', v.duracion) +
+            filaDato('Pasajeros', v.pasajeros) +
+            filaDato('Precio de catálogo actual', 'S/ ' + Number(v.precio).toFixed(2)) +
+            filaDato('Total', 'S/ ' + total))}
+
+          ${bloque('Recojo',
+            filaDato('Punto', v.punto_nombre) +
+            filaDato('Referencia', v.punto_referencia) +
+            filaDato('Distrito', v.punto_distrito))}
+
+          ${bloque('Origen y notas',
+            filaDato('Nos encontró por', sesion && sesion.referido) +
+            filaDato('Canal', v.origen) +
+            filaDato('Preferencias', sesion && sesion.info_destino) +
+            filaDato('Observaciones', (sesion && sesion.observaciones) || v.notas) +
+            filaDato('Reservó el', String(v.creado).replace('T', ' ').slice(0, 16)))}
+
+          <section class="fs">
+            <h4>Historial del cliente</h4>
+            <p class="fh">${rc.reservas} reserva(s) · ${rc.vivas} vigente(s) · ${rc.pasajeros} pasajero(s) en total</p>
+            ${historial.length > 1
+              ? `<table class="tb"><thead><tr><th>#</th><th>Destino</th><th>Viaja</th><th>Psj</th><th>Estado</th></tr></thead><tbody>${
+                  historial.map((x) => `<tr class="${String(x.id) === String(v.id) ? 'ok' : ''}">
+                    <td>${x.id}</td><td>${esc(x.destino_nombre)}</td>
+                    <td>${esc(String(x.fecha).slice(0, 10))}</td><td>${x.pasajeros}</td>
+                    <td><span class="et et-${esc(x.estado)}">${esc(x.estado)}</span></td></tr>`).join('')
+                }</tbody></table>`
+              : '<p class="fh">Es su primera reserva.</p>'}
+          </section>
+        </div>
+
+        <footer>
+          ${wa ? `<a class="bt" href="${wa}" target="_blank" rel="noopener">Escribir por WhatsApp</a>` : ''}
+          <button type="button" class="bt sec" id="fichaCerrar">Cerrar</button>
+        </footer>
+      </div>
+    </div>`;
+
+  document.body.insertAdjacentHTML('beforeend', html);
+  $('fichaX').addEventListener('click', cerrarFicha);
+  $('fichaCerrar').addEventListener('click', cerrarFicha);
+  $('ficha').addEventListener('click', (ev) => { if (ev.target.id === 'ficha') cerrarFicha(); });
+}
+
+document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') cerrarFicha(); });
+
+/* --------------------------------------------------------------- reservas */
+
+function enlazarFiltrosReservas() {
+  const button=$('plazoPago');
+  if(button)button.onclick=async()=>{
+    const r=await pedir('/inventario-plazo');
+    if(!r.ok)return aviso('No se pudo consultar el plazo','err');
+    const value=prompt('Plazo en minutos para nuevas reservas pendientes. No cambia las existentes.',(await r.json()).minutes);
+    if(value===null)return;
+    const resp=await pedir('/inventario-plazo',{method:'POST',headers:cabeceras({'Content-Type':'application/json'}),body:JSON.stringify({minutes:Number(value)})});
+    aviso(resp.ok?'Plazo guardado para nuevas reservas.':'Indica de 1 a 43200 minutos.',resp.ok?'ok':'err');
+  };
+  const caja = $('resQ');
+  if (caja) {
+    caja.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter') { resBusqueda = caja.value.trim(); verReservas(); }
+    });
+  }
+  if ($('btnBuscar')) {
+    $('btnBuscar').addEventListener('click', () => { resBusqueda = caja.value.trim(); verReservas(); });
+  }
+  if ($('btnLimpiarRes')) {
+    $('btnLimpiarRes').addEventListener('click', () => {
+      // "Limpiar" vuelve al estado por defecto (reserva de HOY, cualquier
+      // fecha de viaje), no a un estado vacio sin filtro alguno.
+      resBusqueda = ''; resEstado = ''; resPeriodo = ''; resFecha = '';
+      resCreadoPeriodo = ''; resCreadoFecha = '';
+      verReservas();
+    });
+  }
+  document.querySelectorAll('[data-estado]').forEach((b) => {
+    b.addEventListener('click', () => { resEstado = b.dataset.estado; verReservas(); });
+  });
+  if ($('resPeriodo')) {
+    $('resPeriodo').addEventListener('change', () => {
+      resPeriodo = $('resPeriodo').value;
+      if (resPeriodo !== 'fecha') resFecha = '';
+      verReservas();
+    });
+  }
+  if ($('resFecha')) {
+    $('resFecha').addEventListener('change', () => { resFecha = $('resFecha').value; verReservas(); });
+  }
+  if ($('resCreadoPeriodo')) {
+    $('resCreadoPeriodo').addEventListener('change', () => {
+      resCreadoPeriodo = $('resCreadoPeriodo').value;
+      if (resCreadoPeriodo !== 'fecha') resCreadoFecha = '';
+      verReservas();
+    });
+  }
+  if ($('resCreadoFecha')) {
+    $('resCreadoFecha').addEventListener('change', () => { resCreadoFecha = $('resCreadoFecha').value; verReservas(); });
+  }
+}
+
+/* -------------------------------------------------------------- clientes */
+
+async function verClientes() {
+  cliSel.clear();
+  $('cuerpo').innerHTML='<p class="vacio">Actualizando clientes…</p>';
+  const q = new URLSearchParams();
+  if (cliResultado) q.set('resultado',cliResultado);
+  if (cliSegmento) q.set('segmento', cliSegmento);
+  if (cliBusqueda) q.set('q', cliBusqueda);
+  if (cliEtapas.size) q.set('etapas', Array.from(cliEtapas).join(','));
+  const r = await pedir(`/inventario-clientes${q.toString() ? '?' + q : ''}`);
+  if (!r.ok) { $('cuerpo').innerHTML = '<p class="vacio">No se pudieron cargar los clientes.</p>'; return; }
+  const { clientes, total, resumen, cortes } = await r.json();
+  cliSel.clear();
+
+  const chips = [['', 'Todos', Object.values(resumen).reduce((a, b) => a + b, 0)]]
+    .concat(Object.keys(SEGMENTOS).map((k) => [k, SEGMENTOS[k][0], resumen[k] || 0]));
+
+  let html = '<div class="chips">' + chips.map(([v, t, n]) =>
+    `<button type="button" class="chip${cliSegmento === v ? ' on' : ''}" data-seg="${v}">
+       <b>${n}</b><span>${t}</span></button>`).join('')
+    + `<span class="chip-info">Activo = viajó hace ${cortes.activo} días o menos · Dormido = más de ${cortes.frio}</span></div>`;
+
+  html += `<div class="tarjeta"><div class="buscador">
+      <label>Resultado<select id="cliResultado">${opcionesResultado}</select></label>
+      <input type="search" id="cliQ" placeholder="Buscar por nombre o teléfono…" value="${esc(cliBusqueda)}">
+      <button type="button" class="bt" id="btnBuscarCli">Buscar</button>
+      ${cliResultado || cliBusqueda || cliSegmento || cliEtapas.size ? '<button type="button" class="bt sec" id="btnLimpiarCli">Limpiar</button>' : ''}
+    </div>
+    ${etapasLista.length ? `<div style="margin-top:10px">
+      <span style="font-size:12.5px;color:var(--suave)">Etapa en la que se quedó</span>
+      <div class="checks" style="margin-top:4px">${
+        etapasLista.map((e) => `<label><input type="checkbox" data-cli-etapa="${e.etapa}"${
+          cliEtapas.has(Number(e.etapa)) ? ' checked' : ''}><span>${e.etapa}· ${esc(e.titulo)}</span></label>`).join('')
+      }</div>
+    </div>` : ''}
+  </div>`;
+
+  if (!clientes.length) {
+    $('cuerpo').innerHTML = html + '<p class="vacio">Ningún cliente con ese criterio.</p>';
+    enlazarFiltrosClientes();
+    return;
+  }
+
+  html += `<div class="tarjeta">
+    <div class="buscador" style="margin-bottom:10px">
+      <button type="button" class="bt sec" id="btnMarcarTodos">Marcar los ${clientes.length} visibles</button>
+      <button type="button" class="bt sec" id="btnDesmarcar">Desmarcar</button>
+      <input type="text" id="cliLista" placeholder="Nombre de la lista (ej. Promo Huaraz noviembre)">
+      <button type="button" class="bt" id="btnCrearLista">Crear lista de difusión</button>
+    </div>
+    <p class="vacio" id="cliSelInfo" style="text-align:left;padding:0 0 8px"></p>
+    <table class="tb"><thead><tr>
+      <th></th><th>Cliente</th><th>Teléfono</th><th>Segmento</th><th>Resultado</th><th>Etapa</th><th>Viajes</th>
+      <th>Gastado</th><th>Mi margen</th><th>Último viaje</th><th>Destinos</th></tr></thead><tbody>${
+    clientes.map((c) => `<tr>
+        <td><input type="checkbox" data-tel="${esc(c.telefono)}"${cliSel.has(c.telefono) ? ' checked' : ''}${
+          c.prueba ? ' disabled title="Contacto de prueba o interno"' : c.opt_out ? ' disabled title="Pidió no recibir promociones"'
+            : !c.telefono ? ' disabled title="Sin teléfono: todavía no se le puede escribir por WhatsApp"' : ''}></td>
+        <td>${esc(c.nombre || '—')}${c.recurrente ? ' <span class="et et-confirmada">recurrente</span>' : ''}${
+          c.opt_out ? ' <span class="et et-cancelada">sin promos</span>' : ''}</td>
+        <td>${esc(c.telefono) || '—'}</td>
+        <td>${SEGMENTOS[c.segmento] ? SEGMENTOS[c.segmento][0] : c.segmento}</td>
+        <td>${esc(resultados[c.resultado]||c.resultado)}</td>
+        <td>${c.etapa != null ? c.etapa + (etapaTitulo(c.etapa) ? '· ' + esc(etapaTitulo(c.etapa)) : '') : '—'}</td>
+        <td>${c.viajes}</td>
+        <td>${c.gastado ? 'S/ ' + c.gastado.toFixed(2) : '—'}</td>
+        <td>${c.margen ? 'S/ ' + c.margen.toFixed(2) : '—'}</td>
+        <td>${c.ultimo_viaje ? esc(c.ultimo_viaje) + ` <small>(${c.dias_sin_viajar} d)</small>` : '—'}</td>
+        <td>${esc(c.destinos || '—')}</td>
+      </tr>`).join('')}</tbody></table>
+    ${total > clientes.length ? `<p class="vacio">Mostrando ${clientes.length} de ${total}.</p>` : ''}
+  </div>`;
+
+  $('cuerpo').innerHTML = html;
+  enlazarFiltrosClientes();
+
+  function pintarSel() {
+    $('cliSelInfo').textContent = cliSel.size
+      ? `${cliSel.size} cliente(s) marcados.`
+      : 'Marca clientes para armar una lista. Las pruebas, avisos y bajas no se pueden marcar. Cambiar filtros limpia la selección.';
+  }
+  pintarSel();
+
+  $('cuerpo').querySelectorAll('[data-tel]').forEach((ch) => {
+    ch.addEventListener('change', () => {
+      if (ch.checked) cliSel.add(ch.dataset.tel); else cliSel.delete(ch.dataset.tel);
+      pintarSel();
+    });
+  });
+  $('btnMarcarTodos').addEventListener('click', () => {
+    $('cuerpo').querySelectorAll('[data-tel]:not(:disabled)').forEach((ch) => {
+      ch.checked = true; cliSel.add(ch.dataset.tel);
+    });
+    pintarSel();
+  });
+  $('btnDesmarcar').addEventListener('click', () => {
+    cliSel.clear();
+    $('cuerpo').querySelectorAll('[data-tel]').forEach((ch) => { ch.checked = false; });
+    pintarSel();
+  });
+  $('btnCrearLista').addEventListener('click', async () => {
+    const nombre = $('cliLista').value.trim();
+    if (!nombre)      return aviso('Ponle un nombre a la lista.', 'err');
+    if (!cliSel.size) return aviso('No marcaste a nadie.', 'err');
+    const resp = await pedir('/inventario-clientes/lista', {
+      method: 'POST',
+      headers: cabeceras({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ nombre, resultado:cliResultado, telefonos: Array.from(cliSel) }),
+    });
+    const d = await resp.json().catch(() => ({}));
+    if (!resp.ok) return aviso(d.error || 'No se pudo crear la lista.', 'err');
+    aviso(`Lista "${nombre}" creada con ${d.agregados} contactos${
+      d.excluidos ? ` (${d.excluidos} excluidos por opt-out o repetidos)` : ''}. Para enviarla, ve a Difusión en el panel de WhatsApp.`, 'ok');
+    cliSel.clear();
+    verClientes();
+  });
+}
+
+function enlazarFiltrosClientes() {
+  $('cliResultado').value=cliResultado;
+  $('cliResultado').onchange=()=>{cliResultado=$('cliResultado').value;verClientes()};
+  $('cuerpo').querySelectorAll('[data-seg]').forEach((b) => {
+    b.addEventListener('click', () => { cliSegmento = b.dataset.seg; verClientes(); });
+  });
+  const buscar = () => { cliBusqueda = $('cliQ').value.trim(); verClientes(); };
+  if ($('btnBuscarCli')) $('btnBuscarCli').addEventListener('click', buscar);
+  if ($('cliQ')) $('cliQ').addEventListener('keydown', (e) => { if (e.key === 'Enter') buscar(); });
+  if ($('btnLimpiarCli')) $('btnLimpiarCli').addEventListener('click', () => {
+    cliResultado=''; cliBusqueda = ''; cliSegmento = ''; cliEtapas.clear(); verClientes();
+  });
+  $('cuerpo').querySelectorAll('[data-cli-etapa]').forEach((ch) => {
+    ch.addEventListener('change', () => {
+      const n = Number(ch.dataset.cliEtapa);
+      if (ch.checked) cliEtapas.add(n); else cliEtapas.delete(n);
+      verClientes();
+    });
+  });
+}
+
+async function verReservas() {
+  const q = new URLSearchParams();
+  if (resBusqueda) q.set('q', resBusqueda);
+  if (resEstado)   q.set('estado', resEstado);
+  const [resDesde, resHasta] = rangoPeriodo(resPeriodo, resFecha);
+  if (resDesde) q.set('desde', resDesde);
+  if (resHasta) q.set('hasta', resHasta);
+  const [resCreadoDesde, resCreadoHasta] = rangoPeriodo(resCreadoPeriodo, resCreadoFecha);
+  if (resCreadoDesde) q.set('creado_desde', resCreadoDesde);
+  if (resCreadoHasta) q.set('creado_hasta', resCreadoHasta);
+  const r = await pedir(`/inventario-reservas${q.toString() ? '?' + q : ''}`);
+  if (!r.ok) { $('cuerpo').innerHTML = '<p class="vacio">No se pudieron cargar las reservas.</p>'; return; }
+  const { resumen, filas } = await r.json();
+
+  // Indicadores: cuentan sobre la busqueda, no sobre el estado filtrado,
+  // para que siempre se vea el panorama completo. Al hacer clic, filtran.
+  const chips = [
+    ['', 'Todas', resumen.total],
+    ['pendiente', 'Pendientes', resumen.pendiente],
+    ['confirmada', 'Confirmadas', resumen.confirmada],
+    ['cancelada', 'Canceladas', resumen.cancelada],
+  ];
+  let html = '<div class="chips">' + chips.map(([v, t, n]) =>
+    `<button type="button" class="chip ${v ? 'c-' + v : ''}${resEstado === v ? ' on' : ''}" data-estado="${v}">
+       <b>${n}</b><span>${t}</span></button>`).join('')
+    + `<span class="chip-info">${resumen.pax_vivos} pasajeros con cupo tomado</span></div>`;
+
+  html += `<div class="tarjeta"><div class="filtros" style="margin-bottom:11px">
+      <button type="button" class="bt sec" id="plazoPago">Configurar vencimiento</button><label>Fecha de reserva<select id="resCreadoPeriodo">
+        <option value=""${resCreadoPeriodo === '' ? ' selected' : ''}>Todas las fechas</option>
+        <option value="hoy"${resCreadoPeriodo === 'hoy' ? ' selected' : ''}>Hoy</option>
+        <option value="semana"${resCreadoPeriodo === 'semana' ? ' selected' : ''}>Esta semana</option>
+        <option value="mes"${resCreadoPeriodo === 'mes' ? ' selected' : ''}>Este mes</option>
+        <option value="fecha"${resCreadoPeriodo === 'fecha' ? ' selected' : ''}>Fecha específica</option>
+      </select></label>
+      <label class="${resCreadoPeriodo === 'fecha' ? '' : 'oculto'}">Elegir fecha<input type="date" id="resCreadoFecha" value="${esc(resCreadoFecha)}"></label>
+      <label>Fecha de viaje<select id="resPeriodo">
+        <option value=""${resPeriodo === '' ? ' selected' : ''}>Todas las fechas</option>
+        <option value="hoy"${resPeriodo === 'hoy' ? ' selected' : ''}>Hoy</option>
+        <option value="semana"${resPeriodo === 'semana' ? ' selected' : ''}>Esta semana</option>
+        <option value="mes"${resPeriodo === 'mes' ? ' selected' : ''}>Este mes</option>
+        <option value="fecha"${resPeriodo === 'fecha' ? ' selected' : ''}>Fecha específica</option>
+      </select></label>
+      <label class="${resPeriodo === 'fecha' ? '' : 'oculto'}">Elegir fecha<input type="date" id="resFecha" value="${esc(resFecha)}"></label>
+    </div><div class="buscador">
+      <input type="search" id="resQ" placeholder="Buscar por nombre o teléfono…" value="${esc(resBusqueda)}">
+      <button type="button" class="bt" id="btnBuscar">Buscar</button>
+      ${resBusqueda || resEstado || resPeriodo || resCreadoPeriodo !== '' ? '<button type="button" class="bt sec" id="btnLimpiarRes">Limpiar</button>' : ''}
+    </div></div>`;
+
+  if (!filas.length) {
+    $('cuerpo').innerHTML = html + '<p class="vacio">Ninguna reserva con ese criterio.</p>';
+    enlazarFiltrosReservas();
+    return;
+  }
+
+  $('cuerpo').innerHTML = html + `<div class="tarjeta"><h2>Reservas <small style="color:#6b7280;font-weight:400">(${filas.length})</small></h2>
+    <table class="tb"><thead><tr>
+      <th>#</th><th>Cliente</th><th>Teléfono</th><th>Destino</th><th>Fecha</th>
+      <th>Horario</th><th>Recojo</th><th>Psj</th><th>Estado</th><th></th></tr></thead><tbody>${
+      filas.map((f) => `<tr class="${f.estado === 'cancelada' ? 'off' : (f.estado === 'confirmada' ? 'ok' : '')}">
+        <td>${f.id}</td><td>${esc(f.nombre)}</td><td>${esc(f.telefono)}</td>
+        <td>${esc(f.destino_nombre)}</td><td>${esc(String(f.fecha).slice(0, 10))}</td>
+        <td>${esc(f.horario || '')}</td><td>${esc(f.punto_nombre || '')}</td>
+        <td>${f.pasajeros}</td><td><span class="et et-${esc(f.estado)}">${f.vencida?'Vencida':esc(f.estado)}</span>${f.estado==='pendiente'&&f.vence_lima?'<br>Vence '+esc(f.vence_lima)+' (Lima)':''}</td>
+        <td class="acc"><button type="button" class="ver" data-ficha="${f.id}">Ver</button>${f.estado === 'cancelada' ? '' : (
+          (f.estado === 'pendiente'
+            ? `<button type="button" class="ok" data-confirmar="${f.id}">Confirmar pago</button>`
+            : f.contact_id?'': `<button type="button" class="ed" data-pendiente="${f.id}">Volver a pendiente</button>`)
+          + `<button type="button" class="del" data-cancelar="${f.id}">Cancelar</button>`)}</td>
+      </tr>`).join('')}</tbody></table></div>`;
+
+  enlazarFiltrosReservas();
+
+  $('cuerpo').querySelectorAll('[data-ficha]').forEach((b) => {
+    b.addEventListener('click', () => verFicha(b.dataset.ficha));
+  });
+
+  $('cuerpo').querySelectorAll('[data-confirmar]').forEach((b) => {
+    b.addEventListener('click', async () => {
+      if(!confirm('¿Verificaste el pago de la reserva #'+b.dataset.confirmar+'?'))return;
+      const r2 = await pedir(`/inventario-reservas/${b.dataset.confirmar}/confirmar`, { method: 'POST' });
+      if (r2.ok) { aviso('Pago confirmado.', 'ok'); verReservas(); }
+      else {
+        const e = await r2.json().catch(() => ({}));
+        aviso(e.error || 'No se pudo confirmar.', 'err');
+      }
+    });
+  });
+
+  $('cuerpo').querySelectorAll('[data-pendiente]').forEach((b) => {
+    b.addEventListener('click', async () => {
+      const r2 = await pedir(`/inventario-reservas/${b.dataset.pendiente}/pendiente`, { method: 'POST' });
+      if (r2.ok) { aviso('Reserva marcada como pendiente.', 'ok'); verReservas(); }
+      else { aviso('No se pudo cambiar.', 'err'); }
+    });
+  });
+
+  $('cuerpo').querySelectorAll('[data-cancelar]').forEach((b) => {
+    b.addEventListener('click', async () => {
+      if (!confirm('¿Cancelar esta reserva? Los cupos vuelven al inventario.')) return;
+      const r2 = await pedir(`/inventario-reservas/${b.dataset.cancelar}/cancelar`, { method: 'POST' });
+      if (r2.ok) { aviso('Reserva cancelada; los cupos volvieron al inventario.', 'ok'); verReservas(); }
+      else { aviso('No se pudo cancelar.', 'err'); }
+    });
+  });
+}
+
+/* -------------------------------------------------------------- catalogos */
+
+function campoHtml(c, valores) {
+  const v = valores[c.k] != null ? valores[c.k] : '';
+  if (c.tipo === 'checks') {
+    const marcados = Array.isArray(v) ? v.map(Number) : [];
+    const lista = (refs[c.fuente] || []).filter((x) => Number(x.activo) === 1);
+    const cuerpo = lista.length
+      ? lista.map((x) => `<label><input type="checkbox" data-multi="${c.k}" value="${x.id}"${
+          marcados.includes(Number(x.id)) ? ' checked' : ''}><span>${esc(rotulo(x))}</span></label>`).join('')
+      : '<em class="vacio">Nada activo en ese catálogo.</em>';
+    return `<label class="ancho"><span>${c.t}</span><div class="checks">${cuerpo}</div></label>`;
+  }
+
+  let input;
+  if (c.tipo === 'select') {
+    input = `<select name="${c.k}"><option value="">—</option>` + (refs[c.fuente] || [])
+      .map((x) => `<option value="${x.id}"${String(v) === String(x.id) ? ' selected' : ''}>${esc(rotulo(x))}</option>`)
+      .join('') + '</select>';
+  } else if (c.tipo === 'area')    input = `<textarea name="${c.k}" rows="2">${esc(v)}</textarea>`;
+  else if (c.tipo === 'bool')      input = `<input type="checkbox" name="${c.k}"${
+      (valores[c.k] === undefined ? true : !!Number(v)) ? ' checked' : ''}>`;
+  else if (c.tipo === 'entero')    input = `<input type="number" step="1" name="${c.k}" value="${esc(v)}">`;
+  else if (c.tipo === 'decimal')   input = `<input type="number" step="0.01" name="${c.k}" value="${esc(v)}">`;
+  else if (c.tipo === 'hora')      input = `<input type="time" name="${c.k}" value="${v ? String(v).slice(0, 5) : ''}">`;
+  else if (c.tipo === 'fecha')     input = `<input type="date" name="${c.k}" value="${v ? String(v).slice(0, 10) : ''}">`;
+  else if (c.tipo === 'zona')      input = `<select name="${c.k}">` + ['Sierra', 'Costa', 'Selva']
+      .map((z) => `<option value="${z}"${v === z ? ' selected' : ''}>${z}</option>`).join('') + '</select>';
+  else if (c.tipo === 'opciones')  input = `<select name="${c.k}">` + (c.lista || [])
+      .map((o) => `<option value="${o.v}"${String(v) === o.v ? ' selected' : ''}>${esc(o.t)}</option>`).join('') + '</select>';
+  else                             input = `<input type="text" name="${c.k}" value="${esc(v)}">`;
+  return `<label><span>${c.t}</span>${input}</label>`;
+}
+
+function celda(fila, c) {
+  const v = fila[c.k];
+  if (c.tipo === 'bool')  return Number(v) ? 'Sí' : 'No';
+  if (c.tipo === 'fecha') return v ? String(v).slice(0, 10) : '';
+  if (c.tipo === 'checks') {
+    const ids = Array.isArray(v) ? v.map(Number) : [];
+    const n = (refs[c.fuente] || []).filter((x) => ids.includes(Number(x.id))).map(rotulo);
+    return n.length ? n.join(', ') : '—';
+  }
+  if (c.tipo === 'opciones') {
+    const o = (c.lista || []).find((y) => y.v === String(v));
+    return o ? o.t : (v || '—');
+  }
+  if (c.tipo === 'select') {
+    const x = (refs[c.fuente] || []).find((y) => String(y.id) === String(v));
+    return x ? rotulo(x) : (v || '—');
+  }
+  return v == null ? '' : String(v);
+}
+
+async function verCatalogo(clave) {
+  const def = CATALOGOS[clave];
+  const r = await pedir(def.endpoint);
+  const filas = r.ok ? await r.json() : [];
+  const editando = editandoId ? filas.find((x) => String(x.id) === String(editandoId)) : null;
+
+  // La tabla muestra lo esencial; los textos largos quedan en el formulario.
+  const cols = def.campos.filter((c) => !c.soloForm).concat(def.extra || []);
+  let html = `<div class="tarjeta"><h2>${editando ? 'Editar' : 'Agregar'} ${esc(def.etiqueta)}</h2>
+    <form id="form"><div class="campos">${
+      def.campos.map((c) => campoHtml(c, editando || {})).join('')}</div>
+    <div class="acciones">
+      <button type="submit" class="bt">${editando ? 'Guardar cambios' : 'Agregar'}</button>
+      ${editando ? '<button type="button" class="bt sec" id="btnCancel">Cancelar</button>' : ''}
+    </div></form></div>`;
+
+  html += `<div class="tarjeta"><h2>${esc(def.titulo)} <small style="color:#6b7280;font-weight:400">(${filas.length})</small></h2>`;
+  html += filas.length
+    ? `<table class="tb"><thead><tr>${cols.map((c) => `<th>${esc(c.t)}</th>`).join('')}<th></th></tr></thead><tbody>${
+        filas.map((f) => {
+          const agotada = def.extra && Number(f.disponibles) === 0;
+          const cl = Number(f.activo) === 0 ? 'off' : (agotada ? 'lleno' : '');
+          return `<tr class="${cl}">${cols.map((c) => `<td>${esc(celda(f, c))}</td>`).join('')}
+            <td class="acc"><button type="button" class="ed" data-ed="${f.id}">Editar</button>
+            <button type="button" class="del" data-del="${f.id}">Eliminar</button></td></tr>`;
+        }).join('')}</tbody></table>`
+    : '<p class="vacio">Todavía no hay registros. Agrega el primero arriba.</p>';
+  html += '</div>';
+
+  $('cuerpo').innerHTML = html;
+
+  $('form').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const datos = {};
+    def.campos.forEach((c) => {
+      if (c.tipo === 'checks') {
+        datos[c.k] = Array.from(document.querySelectorAll(`[data-multi="${c.k}"]:checked`)).map((x) => Number(x.value));
+        return;
+      }
+      const el = $('form').elements[c.k];
+      if (el) datos[c.k] = (c.tipo === 'bool') ? (el.checked ? 1 : 0) : el.value;
+    });
+    const ruta = editandoId ? `${def.endpoint}/${editandoId}` : def.endpoint;
+    const resp = await pedir(ruta, {
+      method: editandoId ? 'PUT' : 'POST',
+      headers: cabeceras({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(datos),
+    });
+    if (resp.ok) {
+      aviso(editandoId ? 'Cambios guardados.' : 'Registro agregado.', 'ok');
+      editandoId = 0;
+      await cargarRefs();
+      verCatalogo(clave);
+    } else {
+      const e = await resp.json().catch(() => ({}));
+      aviso(e.error || 'No se pudo guardar.', 'err');
+    }
+  });
+
+  if ($('btnCancel')) {
+    $('btnCancel').addEventListener('click', () => { editandoId = 0; verCatalogo(clave); });
+  }
+  $('cuerpo').querySelectorAll('[data-ed]').forEach((b) => {
+    b.addEventListener('click', () => {
+      editandoId = Number(b.dataset.ed);
+      verCatalogo(clave);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  });
+  $('cuerpo').querySelectorAll('[data-del]').forEach((b) => {
+    b.addEventListener('click', async () => {
+      if (!confirm('¿Eliminar este registro?')) return;
+      const resp = await pedir(`${def.endpoint}/${b.dataset.del}`, { method: 'DELETE' });
+      if (resp.ok) { aviso('Registro eliminado.', 'ok'); editandoId = 0; await cargarRefs(); verCatalogo(clave); }
+      else {
+        const e = await resp.json().catch(() => ({}));
+        aviso(e.error || 'No se pudo eliminar.', 'err');
+      }
+    });
+  });
+}
+
+/* ------------------------------------------------------------ navegacion */
+
+function irA(sec) {
+  seccion = sec;
+  editandoId = 0;
+  document.querySelectorAll('.lado button').forEach((b) =>
+    b.classList.toggle('on', b.dataset.sec === sec));
+
+  const conFiltros = (sec === 'resumen' || sec === 'conversaciones' || sec === 'ganancias');
+  $('cajaFiltros').classList.toggle('oculto', !conFiltros);
+
+  // Al entrar a una seccion se fija su periodo natural; despues el usuario
+  // manda. 'seccionPrevia' evita pisar lo que acaba de elegir al dar Aplicar.
+  if (conFiltros && seccionPrevia !== sec) {
+    // Ganancias arranca en "Todo": el mes cerrado importa mas que el dia.
+    $('fPeriodo').value = (sec === 'conversaciones') ? 'todo'
+      : (sec === 'ganancias' ? 'todo' : '30');
+    aplicarPeriodo();
+  }
+  seccionPrevia = conFiltros ? sec : seccionPrevia;
+  $('btnCsv').classList.toggle('oculto', sec !== 'conversaciones');
+  ['fZona', 'fDestino', 'fEtapa', 'fCompletado', 'fResultado', 'fPrueba'].forEach((k) =>
+    $(k).parentElement.classList.toggle('oculto', sec === 'ganancias'));
+  $('fTel').parentElement.classList.toggle('oculto', sec === 'ganancias');
+
+  const meta = TITULOS[sec] || [CATALOGOS[sec].titulo, CATALOGOS[sec].bajada];
+  $('titulo').textContent = meta[0];
+  const etiquetaPeriodo = {
+    hoy: 'Hoy', ayer: 'Ayer', '7': 'Últimos 7 días',
+    '30': 'Últimos 30 días', todo: 'Todo el histórico', rango: 'Rango elegido',
+  }[$('fPeriodo').value];
+  $('bajada').textContent = conFiltros ? `${meta[1]} · Mostrando: ${etiquetaPeriodo}` : meta[1];
+  $('cuerpo').innerHTML = '<p class="vacio">Cargando…</p>';
+  location.hash = sec;
+
+  if (sec !== 'reservas') {
+    resBusqueda = ''; resEstado = ''; resPeriodo = ''; resFecha = '';
+    resCreadoPeriodo = ''; resCreadoFecha = '';
+  }
+
+  if (sec === 'resumen')             verResumen();
+  else if (sec === 'ganancias')      verGanancias();
+  else if (sec === 'conversaciones') verConversaciones();
+  else if (sec === 'reservas')       verReservas();
+  else if (sec === 'clientes')       verClientes();
+  else if (sec === 'viajes')         verViajes();
+  else                               verCatalogo(sec);
+}
+
+document.querySelectorAll('.lado button').forEach((b) =>
+  b.addEventListener('click', () => irA(b.dataset.sec)));
+
+$('fPeriodo').addEventListener('change', () => {
+  aplicarPeriodo();
+  if ($('fPeriodo').value !== 'rango') irA(seccion);
+});
+$('btnAplicar').addEventListener('click', () => irA(seccion));
+$('btnLimpiar').addEventListener('click', () => {
+  $('fPeriodo').value = (seccion === 'conversaciones') ? 'todo'
+    : (seccion === 'ganancias' ? 'todo' : '30');
+  aplicarPeriodo();
+  ['fZona', 'fDestino', 'fEtapa', 'fCompletado', 'fResultado', 'fPrueba'].forEach((k) => { $(k).value = ''; });
+  $('fTel').checked = false;
+  irA(seccion);
+});
+
+$('btnCsv').addEventListener('click', () => {
+  if (!ultimasSesiones.length) return;
+  const cols = ['creado', 'etapa', 'etapa_nombre', 'nombre', 'telefono', 'zona',
+                'destino', 'paquete', 'fecha_viaje', 'horario', 'pasajeros',
+                'punto', 'departamento', 'referido', 'completado', 'resultado', 'actualizado', 'prueba', 'baja'];
+  const csv = [cols.join(',')].concat(ultimasSesiones.map((f) =>
+    cols.map((c) => `"${String(c==='resultado'?resultados[f.resultado]:(f[c] == null ? '' : f[c])).replace(/"/g, '""')}"`).join(','))).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = 'conversaciones-viexperu.csv';
+  a.click();
+});
+
+/* -------------------------------------------------------------- arranque */
+
+async function cargarFiltros() {
+  try {
+    const r = await pedir('/inventario-reportes/filtros');
+    if (!r.ok) return;
+    const d = await r.json();
+    $('fZona').innerHTML = '<option value="">Todas</option>' +
+      d.zonas.map((z) => `<option value="${esc(z)}">${esc(z)}</option>`).join('');
+    $('fDestino').innerHTML = '<option value="">Todos</option>' +
+      d.destinos.map((z) => `<option value="${esc(z)}">${esc(z)}</option>`).join('');
+    $('fEtapa').innerHTML = '<option value="">Cualquier etapa</option>' +
+      d.etapas.map((e) => `<option value="${e.etapa}">${e.etapa}· ${esc(e.titulo)}</option>`).join('');
+    etapasLista = d.etapas || [];
+  } catch (e) { /* los filtros quedan vacios */ }
+}
+
+function etapaTitulo(n) {
+  const e = etapasLista.find((x) => Number(x.etapa) === Number(n));
+  return e ? e.titulo : '';
+}
+
+async function arrancar() {
+  let yo = null;
+  try {
+    const r = await fetch(`${BASE}/api/me`, { credentials: 'same-origin' });
+    if (r.ok) yo = await r.json();
+  } catch (e) { /* seguimos */ }
+
+  // /api/me responde 200 con user:null cuando no hay sesion, no 401.
+  const usuario = (yo && 'user' in yo) ? yo.user : yo;
+  if (!usuario) { location.href = `${BASE}/`; return; }
+
+  if (usuario.role === 'superadmin') {
+    const re = await fetch(`${BASE}/api/empresas`, { credentials: 'same-origin' });
+    const empresas = re.ok ? await re.json() : [];
+    if (empresas.length) {
+      empresaId = empresas[0].id;
+      $('empresaSel').innerHTML = empresas.map((e) =>
+        `<option value="${e.id}">${esc(e.nombre)}</option>`).join('');
+      $('empresaSel').value = String(empresaId);
+      $('empWrap').style.display = '';
+      $('empresaSel').addEventListener('change', async () => {
+        empresaId = Number($('empresaSel').value);
+        await cargarRefs(); await cargarFiltros(); irA(seccion);
+      });
+    }
+  }
+
+  await cargarRefs();
+  await cargarFiltros();
+  const inicial = (location.hash || '').replace('#', '');
+  irA((TITULOS[inicial] || CATALOGOS[inicial]) ? inicial : 'resumen');
+}
+
+arrancar();
+
+
+</script>
+</body>
+</html>

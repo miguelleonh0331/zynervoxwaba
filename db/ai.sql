@@ -9,3 +9,23 @@ CREATE TABLE IF NOT EXISTS zyner_ai_sessions (
   FOREIGN KEY (empresa_id) REFERENCES empresas(id) ON DELETE CASCADE,
   FOREIGN KEY (contact_id) REFERENCES contacts(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS zyner_ai_cases (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ empresa_id BIGINT UNSIGNED NOT NULL,
+ contact_id BIGINT UNSIGNED NOT NULL,
+ message_id BIGINT UNSIGNED NOT NULL,
+ task_id BIGINT UNSIGNED NULL,
+ kind VARCHAR(24) NOT NULL,
+ summary TEXT NOT NULL,
+ state VARCHAR(20) NOT NULL DEFAULT 'pending',
+ wa_id VARCHAR(191) NULL,
+ attempts INT NOT NULL DEFAULT 0,
+ retry_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+ created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+ resolved_at DATETIME NULL,
+ UNIQUE KEY (empresa_id,message_id,kind),
+ KEY (state,retry_at),KEY (empresa_id,contact_id),KEY(wa_id),
+ FOREIGN KEY (empresa_id) REFERENCES empresas(id) ON DELETE CASCADE,
+ FOREIGN KEY (contact_id) REFERENCES contacts(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

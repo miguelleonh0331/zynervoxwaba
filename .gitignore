@@ -12,3 +12,4 @@ node_modules/
 *.zip
 backups/
 *.sql.gz
+!db/inventario.sql

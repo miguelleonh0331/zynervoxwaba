@@ -5,6 +5,8 @@
 // Publica en ctx: classifyIncoming, touchContactFromWebhook, emitContactRefresh.
 
 function register(ctx) {
+  require("./folders").register(ctx);
+  require("./remove").register(ctx);
   const {
     api, db, io, config, requireUser, requireAdmin, requireSupervisor,
     resolveEmpresaId, canAccess, saveMediaBuffer, MEDIA_DIR, sendMeta,
@@ -95,8 +97,8 @@ function register(ctx) {
         },
       },
     );
-    if (!isOptout && !isAuto && message.type === 'text' && message.id && body.trim()) {
-      ctx.queueAI({line,contact,body,mid:r.lastInsertRowid,timestampMs});
+    if (!isOptout && !isAuto && ['text','image','audio','video','document','location'].includes(message.type) && message.id && body.trim()) {
+      ctx.queueAI({line,contact,body:message.type==='text'?body:'[archivo:'+message.type+']',mid:r.lastInsertRowid,timestampMs});
     }
     return contact;
   }
@@ -142,8 +144,13 @@ function register(ctx) {
       if (status) { where.push('c.status=?'); params.push(String(status)); }
       if (q) { where.push('(c.phone LIKE ? OR c.name LIKE ?)'); params.push(`%${q}%`, `%${q}%`); }
       const rows = await db.prepare(
-        `SELECT c.*, l.name AS line_name, l.color AS line_color
+        `SELECT c.*, l.name AS line_name, l.color AS line_color, f.name AS folder_name, f.color AS folder_color, (SELECT MAX(mm.id) FROM messages mm WHERE mm.contact_id=c.id) AS last_message_id,
+         IF(EXISTS(SELECT 1 FROM inv_reservas r WHERE r.empresa_id=l.empresa_id AND r.contact_id=c.id AND r.estado='pendiente'),'hold',(SELECT IF(e.event_type='sale','sale',e.to_value) FROM conversation_events e
+           WHERE e.contact_id=c.id AND e.empresa_id=l.empresa_id AND e.event_type IN ('sale','workflow')
+             AND CAST(e.from_value AS UNSIGNED)=(SELECT MAX(m.id) FROM messages m WHERE m.contact_id=c.id)
+           ORDER BY e.id DESC LIMIT 1)) workflow_status
          FROM contacts c JOIN \`lines\` l ON l.id=c.line_id
+         LEFT JOIN folders f ON f.id=c.folder_id AND f.empresa_id=l.empresa_id
          WHERE ${where.join(' AND ')}
          ORDER BY c.last_message_at DESC, c.id DESC LIMIT 300`
       ).all(...params);
@@ -249,6 +256,21 @@ function register(ctx) {
   });
 
   // Cierre / reapertura.
+  api.post('/contacts/:id/transition',requireUser,async(req,res)=>{
+    const id=Number(req.params.id),empresa=resolveEmpresaId(req),{status,reason}=req.body||{};
+    if(!['new','in_progress','waiting_customer','pending','resolved'].includes(status))return res.status(400).json({error:'Estado inválido'});
+    try{
+      const c=await db.prepare("SELECT c.*,l.empresa_id FROM contacts c JOIN \x60lines\x60 l ON l.id=c.line_id WHERE c.id=? AND l.empresa_id=?").get(id,empresa);
+      if(!c||!canAccess(req.user,c,empresa))return res.status(403).json({error:'Sin acceso'});
+      const next=status==='resolved'?'closed':'open';
+      await db.transaction(async tx=>{
+        await tx.prepare('UPDATE contacts SET status=? WHERE id=?').run(next,id);
+        await tx.prepare("INSERT INTO conversation_events(empresa_id,contact_id,actor_user_id,event_type,from_value,to_value,detail) SELECT ?,?,?,'workflow',MAX(id),?,? FROM messages WHERE contact_id=?").run(empresa,id,req.user.id,status,String(reason||'').slice(0,500),id);
+      });
+      await emitContactRefresh(id,{status:next,workflow_status:status});
+      res.json({ok:true});
+    }catch{res.status(500).json({error:'No se pudo actualizar el estado'})}
+  });
   api.post('/contacts/:id/close', requireUser, async (req, res) => {
     try {
       await db.prepare("UPDATE contacts SET status='closed' WHERE id=?").run(Number(req.params.id));

@@ -83,6 +83,7 @@ function register(ctx) {
 
           // Estados de mensajes (sent/delivered/read/failed) → destinatarios.
           for (const st of value.statuses || []) {
+            if(ctx.aiReceipt)await ctx.aiReceipt(st.id,st.status).catch(()=>{});
             if (onDeliveryReceipt) await onDeliveryReceipt(st.id, st.status, st.errors).catch(() => {});
           }
 

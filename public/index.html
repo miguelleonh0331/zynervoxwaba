@@ -13,7 +13,25 @@
   <link rel="stylesheet" href="chat-whatsapp.css?v=20260715-2">
   <link rel="stylesheet" href="brand.css?v=20260727-3">
   <style>.checks{margin-left:4px;font-weight:900;letter-spacing:-2px;color:#70817d}.checks.read{color:#53bdeb}.checks.failed{color:#c62828;letter-spacing:0}.head-controls{display:grid;justify-items:end;gap:5px}.send-actions{display:flex;flex-direction:column;align-items:flex-end;gap:5px}.send-access{padding:.35rem .5rem;border-radius:7px;background:#e0ebe7;color:var(--green);font-size:.62rem;white-space:nowrap}.mention-wrap{position:relative}.mention-menu{position:absolute;z-index:30;left:0;right:0;bottom:100%;max-height:220px;overflow:auto;margin-bottom:5px;padding:5px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}.mention-option{display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;padding:9px 11px;background:#fff;color:var(--ink);text-align:left}.mention-option:hover,.mention-option.active{background:#eef7f3}.mention-option small{color:var(--muted);font-weight:400}.presence-dot{width:8px;height:8px;border-radius:50%;background:#a8b2af}.presence-dot.online{background:#25d366}@media(max-width:720px){.mention-menu{position:fixed;left:14px;right:14px;bottom:120px}}</style>
-</head>
+<style>
+#quickActions{position:relative;color:var(--green)}
+#quickActions:not(:has(.send-access:not(.hidden))){display:none}
+#quickActions summary{list-style:none;cursor:pointer;background:#e0ebe7;padding:7px 12px;border-radius:8px;font-size:13px;font-weight:600;display:flex;align-items:center;gap:12px}
+#quickActions summary::-webkit-details-marker{display:none}
+#quickActions summary::after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
+#quickActions[open] summary::after{transform:translateY(2px) rotate(225deg)}
+.side-head:has(#quickActions[open]){position:relative;overflow:visible;z-index:40}
+#quickActions .send-actions{position:absolute;right:0;top:calc(100% + 6px);width:min(222px,85vw);padding:5px;border:1px solid #dce5e1;border-radius:12px;box-shadow:0 8px 26px #12382d26;background:white;gap:2px;max-height:55vh;overflow:auto}
+#quickActions .send-access{box-sizing:border-box;width:100%;background:transparent;padding:10px 12px;text-align:left;font:500 13px/1.4 system-ui;color:#183831;border:0;cursor:pointer}
+#quickActions #logout{border-top:1px solid #e8e9eb;color:#ab3030;margin-top:3px}
+#quickActions .send-access.hidden{display:none}
+#quickActions .send-access:is(:hover,:focus-visible),#quickActions summary:hover{background:#e6f4ee}
+</style>
+<style>
+#contactList .rowActions{display:grid;justify-items:end;gap:4px}
+#contactList .removeContact{display:grid;place-items:center;background:transparent;color:#b73337;padding:0;width:34px;height:34px;border:1px solid #f0d7d6;border-radius:9px;cursor:pointer}
+#contactList .removeContact:hover,#contactList .removeContact:focus-visible{background:#ffeded;border-color:#bc343a}
+</style></head>
 <body>
   <section id="loginView" class="login-shell">
     <div class="login-card">
@@ -35,7 +53,13 @@
     <aside class="sidebar">
       <header class="side-head">
         <div class="side-brand"><img src="zynervox.png" alt="Zynervox"><div><span class="eyebrow">Synermessage</span><strong id="userName"></strong></div></div>
-        <div class="head-controls"><div class="head-actions"><button id="gestionTab" class="icon" title="Gestión comercial">G</button><button id="iaTab" class="hidden" title="Autoatención IA" onclick="location.href=window.__APP_BASE__+'/ia'">IA</button><button id="adminTab" class="icon hidden" title="Administración">⚙</button><button id="logout" class="logout-button" title="Cerrar sesión">Cerrar sesión</button></div><div class="send-actions"><button id="broadcastTab" class="send-access hidden" title="Envío masivo por plantilla">📣 Envío masivo</button><button id="physicalSendTab" class="send-access hidden" title="Envío físico">📱 Envío físico</button><button id="healthTab" class="send-access hidden" title="Salud de números">🩺 Salud</button></div></div>
+        <div class="head-controls"><details id="quickActions"><summary>Acciones</summary>
+          <div class="send-actions">
+<button id="gestionTab" class="send-access">📊 Gestión comercial</button>
+<button id="iaTab" class="send-access hidden" onclick="location.href=window.__APP_BASE__+'/ia'">✨ IA</button>
+<a id="inventoryTab" class="send-access hidden" style="text-decoration:none" href="__APP_BASE__/inventario">📦 Inventario</a><button id="broadcastTab" class="send-access hidden" title="Envío masivo por plantilla">📣 Envío masivo</button><button id="physicalSendTab" class="send-access hidden" title="Envío físico">📱 Envío físico</button><button id="healthTab" class="send-access hidden" title="Salud de números">🩺 Salud</button>
+<button id="adminTab" class="send-access hidden">⚙ Ajustes</button>
+<button id="logout" class="send-access">↪ Cerrar sesión</button></div></details></div>
       </header>
       <div class="notification-row"><button id="notificationToggle" type="button">Activar alertas de mensajes</button></div>
       <section class="metrics" id="metrics"></section>
@@ -62,7 +86,7 @@
           <button id="backToConversationList" class="back-to-list" type="button" aria-label="Volver a la lista">← <span>Volver a la lista</span></button>
           <div class="avatar" id="chatAvatar"></div>
           <div><strong id="chatName"></strong><small id="chatPhone"></small><small id="chatLine" class="line-pill hidden"></small></div>
-          <div class="chat-tools"><button id="conversationSearchToggle" class="chat-tool-icon" type="button" title="Buscar en esta conversación" aria-label="Buscar en esta conversación" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="m16 16 4 4"></path></svg><span>Buscar</span></button><button id="snoozeContact" type="button">Posponer</button><select id="contactStatus"><option value="new">Nueva</option><option value="in_progress">En atención</option><option value="waiting_customer">Esperando cliente</option><option value="pending">Pendiente</option><option value="resolved">Resuelta</option></select><button id="releaseContact">Liberar</button></div>
+          <div class="chat-tools"><button id="conversationSearchToggle" class="chat-tool-icon" type="button" title="Buscar en esta conversación" aria-label="Buscar en esta conversación" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="m16 16 4 4"></path></svg><span>Buscar</span></button><button id="snoozeContact" type="button">Posponer</button><select id="contactStatus"><option value="new">Nueva</option><option value="in_progress">En atención</option><option value="waiting_customer">Esperando cliente</option><option value="pending">Pendiente</option><option value="resolved">Resuelta</option><optgroup label="Gestión comercial"><option value="quote">Cotizado</option><option value="hold">Reserva pendiente de pago</option><option value="sale">Venta pagada</option><option value="cancel_sale">Venta cancelada</option><option value="lost">No interesado</option><option value="expired" disabled>Reserva vencida</option></optgroup></select><button id="releaseContact">Liberar</button></div>
         </header>
         <div id="snoozeStatus" class="snooze-status hidden"><span id="snoozeStatusText"></span><button id="unsnoozeContact" type="button">Reactivar ahora</button></div>
         <form id="conversationSearch" class="conversation-search hidden"><label for="conversationSearchInput">Buscar en la conversación</label><input id="conversationSearchInput" type="search" minlength="2" placeholder="Escribe al menos 2 caracteres"><button type="submit">Buscar</button><div class="search-navigation"><button id="searchPrevious" type="button" aria-label="Resultado anterior">↑</button><span id="searchResultCount">0 resultados</span><button id="searchNext" type="button" aria-label="Resultado siguiente">↓</button></div><button id="conversationSearchClose" class="search-close" type="button" aria-label="Cerrar búsqueda">×</button><div id="conversationSearchNotes" class="conversation-search-notes hidden"></div></form>
@@ -122,7 +146,7 @@
           <section class="admin-panel" data-admin-panel="organization" aria-labelledby="adminOrganizationTitle">
             <div class="admin-panel-heading"><span class="settings-kicker">Clasificación</span><h3 id="adminOrganizationTitle">Organización</h3><p>Ordena clientes y conversaciones con carpetas y etiquetas visibles para el equipo.</p></div>
             <div class="admin-grid">
-        <div class="admin-card"><h3>Carpetas</h3><form id="folderForm" class="classification-form"><input name="name" placeholder="Ej. soatjulio" maxlength="50" required><input name="color" type="color" value="#f58a1f"><button>Crear carpeta</button></form><div id="folderAdminList"></div></div>
+        <div class="admin-card"><h3>Carpetas</h3><form id="folderForm" class="classification-form"><input name="name" placeholder="Ej. Grupos privados" maxlength="50" required><input name="color" type="color" value="#f58a1f"><button>Crear carpeta</button></form><div id="folderAdminList"></div></div>
         <div class="admin-card"><h3>Etiquetas</h3><form id="tagForm" class="classification-form"><input name="name" placeholder="Ej. Interesado" maxlength="50" required><input name="color" type="color" value="#607d8b"><button>Crear etiqueta</button></form><div id="tagAdminList"></div></div>
             </div>
           </section>
@@ -194,6 +218,18 @@
   </div>
   <audio id="remoteAudio" autoplay></audio>
   <script src="socket.io/socket.io.js"></script>
-  <script src="app.js?v=20261004-2"></script>
+  <script src="sale.js?v=6"></script><script src="app.js?v=20261218-remove1"></script>
+<script>
+(()=>{
+ const menu=document.getElementById('quickActions');
+ document.addEventListener('click',e=>{
+   if(!menu.contains(e.target)||e.target.closest('.send-access'))menu.open=false;
+ });
+ document.addEventListener('focusin',e=>{if(!menu.contains(e.target))menu.open=false});
+ document.addEventListener('keydown',e=>{
+   if(menu.open&&e.key==='Escape'){menu.open=false;menu.querySelector('summary').focus()}
+ });
+})();
+</script>
 </body>
 </html>

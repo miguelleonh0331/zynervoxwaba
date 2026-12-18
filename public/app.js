@@ -2170,7 +2170,6 @@ $("#broadcastTab").onclick = () => window.open(`${BASE}/broadcast`, "_blank");
 $("#healthTab").onclick = () => window.open(`${BASE}/salud`, "_blank");
 $("#physicalSendTab").onclick = () =>
   window.open(`${BASE}/adb-pilot`, "_blank");
-$("#gestionTab").onclick = () => window.open(`${BASE}/gestion`, "_blank");
 async function loadConversationSettings() {
   if (state.user?.role !== "admin") return;
   const data = await api("/conversation-settings"),

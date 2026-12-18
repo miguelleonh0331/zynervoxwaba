@@ -9,7 +9,7 @@ Define la identidad sobre la que se apoya el aislamiento multiempresa.
   (bcryptjs), middlewares `requireUser`/`requireAdmin`/`requireSuperadmin`, resolución de
   contexto de empresa (`X-Empresa-Id` para superadmin), API `/api/me`, `/api/login`,
   `/api/logout`, bootstrap idempotente del superadmin inicial y del usuario `api`.
-- No incluye: gestión de usuarios (empresas/crm según operación), ni permisos sobre
+- No incluye: gestión de usuarios (módulo de empresas), ni permisos sobre
   recursos operativos — esos viven en sus módulos y consumen este módulo vía contrato.
 
 ## Estructura

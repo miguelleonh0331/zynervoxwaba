@@ -130,7 +130,6 @@ async function registerModules() {
   Object.assign(ctx, salud);
   if (salud.startPolling) salud.startPolling();
 
-  require('./src/features/crm').register(ctx);
   require('./src/features/inventario').register(ctx);
   require('./src/features/ia').register(ctx);
   const automatizaciones = require('./src/features/automatizaciones').register(ctx);
@@ -147,7 +146,6 @@ const VIEWS = {
   '/empresas': 'views/empresas/index.html',
   '/broadcast': 'views/broadcast.html',
   '/adb-pilot': 'views/adb-pilot/index.html',
-  '/gestion': 'views/gestion/index.html',
   '/plantillas': 'views/plantillas/index.html',
   '/salud': 'views/salud/index.html',
 };

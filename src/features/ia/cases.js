@@ -6,6 +6,16 @@ function cases(ctx,settings){
  const {db}=ctx;
  const run=(s,...a)=>db.prepare(s).run(...a);
  const all=(s,...a)=>db.prepare(s).all(...a);
+ async function commercialStage(tx,id,won){
+  const read=()=>tx.prepare('SELECT id FROM crm_stages WHERE empresa_id=? AND is_won=? AND is_lost=0 ORDER BY position,id LIMIT 1').get(id,+won);
+  const existing=await read();
+  if(existing)return existing;
+  const name=won?'Venta ganada':'Por confirmar';
+  await tx.prepare('INSERT INTO crm_stages(empresa_id,name,position,is_won,is_lost) VALUES(?,?,?,?,0) ON DUPLICATE KEY UPDATE id=id').run(id,name,won?2:1,+won);
+  const stage=await read();
+  if(!stage)throw Error('stage');
+  return stage;
+ }
  async function create({id,cid,mid,details,body,kind},tx=db){
   const one=(s,...a)=>tx.prepare(s).get(...a), write=(s,...a)=>tx.prepare(s).run(...a);
   const c=await one('SELECT c.phone,c.name FROM contacts c JOIN '+ '\x60lines\x60' +' l ON l.id=c.line_id WHERE c.id=? AND l.empresa_id=? FOR UPDATE',cid,id);
@@ -16,7 +26,7 @@ function cases(ctx,settings){
   let opp=null;
   if(kind==='Venta pendiente'){
    const title='Solicitud · '+clean(details.Paquete||details.Destino);
-   const stage=await one('SELECT id FROM crm_stages WHERE empresa_id=? AND is_won=0 AND is_lost=0 ORDER BY position LIMIT 1',id);
+   const stage=await commercialStage(tx,id,false);
    await write("INSERT INTO opportunities(empresa_id,contact_id,title,source,next_action,stage_id) VALUES (?,?,?,'WhatsApp IA',?,?) ON DUPLICATE KEY UPDATE archived=0,next_action=VALUES(next_action)",id,cid,title,summary,stage?.id||null);
    opp=(await one('SELECT id FROM opportunities WHERE empresa_id=? AND contact_id=?',id,cid)).id;
   }
@@ -84,7 +94,7 @@ function cases(ctx,settings){
     return {ok:true,status:'open',workflow:mode};
    }
    if(!demo){
-    const stage=await one('SELECT id FROM crm_stages WHERE empresa_id=? AND is_won=1 ORDER BY position LIMIT 1',id);
+    const stage=await commercialStage(tx,id,true);
     if(!stage)throw Error('stage');
     await write("INSERT INTO opportunities(empresa_id,contact_id,title,stage_id,value,currency,source) VALUES(?,?,?,?,?,'PEN','WhatsApp') ON DUPLICATE KEY UPDATE stage_id=VALUES(stage_id),value=VALUES(value),currency='PEN',title=VALUES(title),next_action=NULL,archived=0",id,cid,'Venta · '+pkg,stage.id,amount);
     await create({id,cid,mid:m.id,kind:'Venta cerrada',body:'Importe confirmado S/ '+amount.toFixed(2),details:d},tx);

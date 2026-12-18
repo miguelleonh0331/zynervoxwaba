@@ -119,10 +119,10 @@ dialog::backdrop{background:rgba(3,30,26,.55)}
 .admin-panel .admin-card.wide{min-width:0}.admin-panel .conversation-settings-card{grid-column:1/-1}
 .admin-card h3{margin-top:0}.admin-card .role-help{display:block;color:var(--muted);font-size:.68rem;font-weight:400;line-height:1.4}
 .user-row{grid-template-columns:minmax(230px,1fr) auto auto auto}.user-state{padding:5px 8px;border-radius:7px;background:#f0f2f1;color:#6e7a75;font-size:.68rem;font-weight:800}.user-state.active{background:#e3f4eb;color:#197047}
-.audit-intro{display:flex;align-items:flex-start;gap:18px}.audit-mark{display:grid;place-items:center;flex:0 0 46px;height:46px;border-radius:12px;background:#dff3e8;color:var(--green);font-size:1.25rem;font-weight:900}
-.admin-link-button{display:inline-flex;margin-top:14px;padding:.75rem 1rem;border-radius:9px;background:var(--orange);color:#fff;text-decoration:none;font-size:.78rem;font-weight:800}.admin-link-button:hover{background:#df7510}
+
+
 @media(max-width:900px){.admin-workspace{grid-template-columns:1fr}.admin-nav{position:sticky;top:104px;z-index:2;display:flex;height:auto;padding:9px 12px;border-right:0;border-bottom:1px solid #d8e3de;overflow-x:auto}.admin-nav-heading{display:none}.admin-nav-item{flex:0 0 auto;display:grid;grid-template-columns:24px auto;grid-template-rows:1fr;width:auto;margin:0 3px;padding:8px 10px}.admin-nav-item>span{grid-row:auto;width:24px;height:24px}.admin-nav-item small{display:none}.admin-content{padding-top:22px}.admin-panel .admin-grid{grid-template-columns:1fr}.admin-nav-item b{align-self:center}.user-row{grid-template-columns:minmax(180px,1fr) auto auto}.user-row>button:last-child{grid-column:3}}
-@media(max-width:560px){.admin-topbar{min-height:90px;padding:14px 16px}.admin-topbar p{display:none}.admin-topbar>button{min-width:0;padding:.7rem}.admin-workspace{min-height:calc(100vh - 90px)}.admin-nav{top:90px}.admin-content{padding:18px 12px 40px}.admin-panel-heading{padding:0 4px}.admin-panel .admin-card{padding:18px;border-radius:12px}.user-row{grid-template-columns:1fr auto;gap:8px}.user-row>button{grid-column:auto}.user-row>button:last-child{grid-column:auto}.audit-intro{display:grid}.settings-heading{padding:20px 18px}.admin-nav-item b{font-size:.74rem}}
+@media(max-width:560px){.admin-topbar{min-height:90px;padding:14px 16px}.admin-topbar p{display:none}.admin-topbar>button{min-width:0;padding:.7rem}.admin-workspace{min-height:calc(100vh - 90px)}.admin-nav{top:90px}.admin-content{padding:18px 12px 40px}.admin-panel-heading{padding:0 4px}.admin-panel .admin-card{padding:18px;border-radius:12px}.user-row{grid-template-columns:1fr auto;gap:8px}.user-row>button{grid-column:auto}.user-row>button:last-child{grid-column:auto}.settings-heading{padding:20px 18px}.admin-nav-item b{font-size:.74rem}}
 
 /* Zynerwaba brand palette — scoped to Administration */
 .admin-view{
@@ -175,14 +175,12 @@ dialog::backdrop{background:rgba(3,30,26,.55)}
 .admin-view .admin-card select,
 .admin-view .admin-card textarea{border-color:#cfd4dc;background:#fff}
 .admin-view .admin-card button:not(.admin-nav-item):not(.user-state),
-.admin-view .settings-actions button,
-.admin-view .admin-link-button{background:var(--admin-orange);color:#fff}
+.admin-view .settings-actions button{background:var(--admin-orange);color:#fff}
 .admin-view .admin-card button:not(.admin-nav-item):not(.user-state):hover,
-.admin-view .settings-actions button:hover,
-.admin-view .admin-link-button:hover{background:var(--admin-orange-hover)}
+.admin-view .settings-actions button:hover{background:var(--admin-orange-hover)}
 .admin-view .user-state{background:#eef0f3;color:#5f6876}
 .admin-view .user-state.active{background:#e7f6ed;color:#197047}
-.admin-view .audit-mark{background:#fff0df;color:var(--admin-orange-hover)}
+
 .admin-view .settings-heading{border-color:var(--admin-line);background:linear-gradient(110deg,#fff 65%,#fff2e3)}
 .admin-view .settings-grid{background:var(--admin-soft)}
 .admin-view .settings-group{border-color:var(--admin-line);background:#fff}

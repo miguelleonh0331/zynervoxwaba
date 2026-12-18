@@ -48,7 +48,7 @@ En Empresas, pulsa Autoatención IA junto a la empresa. Un administrador de empr
 
 ## Inventario y atención comercial
 
-La instalación nativa crea la estructura vacía del CRM. No importa clientes, salidas ni claves. Crea una etapa ganada en el CRM de la empresa antes de registrar ventas. En Acciones → Inventario configura destinos, horarios, puntos de recojo, paquetes y salidas con cupos. La web pública tiene su propio catálogo.
+La instalación nativa crea la estructura vacía del CRM. No importa clientes, salidas ni claves. La IA y el cierre de ventas crean las etapas internas que falten al registrar la primera solicitud o venta. En Acciones → Inventario configura destinos, horarios, puntos de recojo, paquetes y salidas con cupos. La web pública tiene su propio catálogo.
 
 Desde la ficha se puede asignar una carpeta sin cambiar la gestión comercial. Cotizar no consume cupos. Reservar aparta cupos hasta el pago o el vencimiento. El plazo inicial de 1440 minutos se ajusta en Reservas para nuevas operaciones. El pago lo verifica el asesor. La cancelación libera cupos y no procesa reembolsos bancarios.
 

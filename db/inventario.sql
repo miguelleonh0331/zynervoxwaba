@@ -250,6 +250,24 @@ FROM (
  WHERE c.phone<>COALESCE(JSON_VALUE(a.system_prompt,'$.notify'),'')
 ) y
 ) x;
+CREATE TABLE IF NOT EXISTS commercial_inboxes(
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,empresa_id BIGINT UNSIGNED NOT NULL,
+ code VARCHAR(32) NOT NULL,name VARCHAR(40) NOT NULL,UNIQUE KEY company_code(empresa_id,code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE OR REPLACE SQL SECURITY INVOKER VIEW commercial_current AS
+SELECT c.id contact_id,l.empresa_id,
+ CONVERT(CASE
+ WHEN EXISTS(SELECT 1 FROM inv_reservas r WHERE r.empresa_id=l.empresa_id AND r.contact_id=c.id AND r.estado='pendiente') THEN 'hold'
+ WHEN e.event_type='sale' THEN 'sale'
+ WHEN e.to_value='expired' THEN 'no_reply'
+ WHEN e.to_value LIKE 'box_%' AND b.id IS NULL THEN 'new'
+ ELSE COALESCE(e.to_value,'new') END USING utf8mb4) COLLATE utf8mb4_unicode_ci inbox
+FROM contacts c JOIN `lines` l ON l.id=c.line_id
+LEFT JOIN conversation_events e ON e.id=(SELECT MAX(x.id) FROM conversation_events x
+ WHERE x.contact_id=c.id AND x.empresa_id=l.empresa_id AND (x.event_type IN ('sale','inbox') OR
+ (x.event_type='workflow' AND x.to_value IN ('cancel_sale','expired','quote','lost'))))
+LEFT JOIN commercial_inboxes b ON b.empresa_id=l.empresa_id AND b.code=e.to_value COLLATE utf8mb4_unicode_ci;
+
 CREATE OR REPLACE SQL SECURITY INVOKER VIEW inv_conversaciones AS SELECT a.id AS id,
 a.empresa_id AS empresa_id,
 a.etapa AS etapa,
@@ -273,7 +291,7 @@ CONVERT(a.resultado USING utf8mb4) COLLATE utf8mb4_unicode_ci AS resultado,
 a.prueba AS prueba,
 a.baja AS baja,
 a.nombre_dado AS nombre_dado,
-a.completos AS completos FROM zyner_inv_chat a UNION ALL SELECT 1000000000+h.id AS id,
+a.completos AS completos,cc.inbox FROM zyner_inv_chat a JOIN commercial_current cc ON cc.contact_id=a.id AND cc.empresa_id=a.empresa_id UNION ALL SELECT 1000000000+h.id AS id,
 h.empresa_id AS empresa_id,
 IF(r.estado='confirmada',12,LEAST(h.etapa,11)) AS etapa,
 CONVERT(IF(r.estado='confirmada','Confirmó la reserva',IF(h.etapa>=11,'Completó sus datos',h.etapa_nombre)) USING utf8mb4) COLLATE utf8mb4_unicode_ci AS etapa_nombre,
@@ -296,4 +314,4 @@ CONVERT(CASE WHEN r.estado='cancelada' THEN 'cancelada' WHEN r.estado='pendiente
 h.prueba AS prueba,
 h.baja AS baja,
 h.nombre_dado AS nombre_dado,
-h.completos AS completos FROM inv_historial h LEFT JOIN inv_reservas r ON r.id=h.reserva_id AND r.empresa_id=h.empresa_id;
+h.completos AS completos,CONVERT(CASE WHEN r.estado='confirmada' THEN 'sale' WHEN r.estado='cancelada' THEN 'cancel_sale' WHEN r.estado='pendiente' THEN 'hold' WHEN h.resultado='cotizada' THEN 'quote' WHEN h.resultado='abandono' THEN 'no_reply' WHEN h.etapa>3 THEN 'interested' ELSE 'new' END USING utf8mb4) COLLATE utf8mb4_unicode_ci AS inbox FROM inv_historial h LEFT JOIN inv_reservas r ON r.id=h.reserva_id AND r.empresa_id=h.empresa_id;

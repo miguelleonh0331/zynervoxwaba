@@ -31,6 +31,14 @@
 #contactList .rowActions{display:grid;justify-items:end;gap:4px}
 #contactList .removeContact{display:grid;place-items:center;background:transparent;color:#b73337;padding:0;width:34px;height:34px;border:1px solid #f0d7d6;border-radius:9px;cursor:pointer}
 #contactList .removeContact:hover,#contactList .removeContact:focus-visible{background:#ffeded;border-color:#bc343a}
+</style><style>
+#commercialFilters{max-height:53vh;overflow-y:auto}
+#commercialFilters button{text-align:left;overflow-wrap:anywhere;white-space:normal}
+#commercialFilters button b{margin-left:auto}
+#contactStatus{max-width:205px;text-overflow:ellipsis}
+#inboxForm{display:flex;gap:8px}#inboxForm input{flex:1;min-width:0}
+#inboxAdminList .classification-row{display:flex;gap:8px;align-items:center}
+#inboxAdminList span{flex:1;overflow-wrap:anywhere}
 </style></head>
 <body>
   <section id="loginView" class="login-shell">
@@ -63,7 +71,7 @@
       </header>
       <div class="notification-row"><button id="notificationToggle" type="button">Activar alertas de mensajes</button></div>
       <section class="metrics" id="metrics"></section>
-      <div class="inbox-filter-shell"><div class="inbox-filter-heading"><strong>Bandeja personal</strong><small>Etapas sin duplicados</small></div><div class="filters" aria-label="Filtros de bandeja"><span class="filter-group-label">Vistas</span><button data-filter="all" class="active">Todos <b data-filter-count="all">0</b></button><button data-filter="mine">Mías <b data-filter-count="mine">0</b></button><span class="filter-group-label">Flujo</span><button data-filter="new">Nuevas <b data-filter-count="new">0</b></button><button data-filter="unanswered">Sin responder <b data-filter-count="unanswered">0</b></button><button data-filter="in_progress">En curso <b data-filter-count="in_progress">0</b></button><button data-filter="waiting">En espera <b data-filter-count="waiting">0</b></button><button data-filter="sla">SLA vencido <b data-filter-count="sla">0</b></button><button data-filter="snoozed">Pospuestas <b data-filter-count="snoozed">0</b></button><button data-filter="closed_today">Cerradas hoy <b data-filter-count="closed_today">0</b></button></div></div>
+      <div class="inbox-filter-shell"><div class="inbox-filter-heading"><strong>Bandeja personal</strong><small>Gestión comercial</small></div><div class="filters" id="commercialFilters" aria-label="Bandejas comerciales"><button data-filter="all" class="active">Todos <b data-filter-count="all">0</b></button></div></div>
       <div class="classification-filters">
         <label id="lineFilterField">Línea<select id="lineFilterSelect"></select></label>
         <label id="folderFilterField">Carpeta<select id="folderFilterSelect"></select></label>
@@ -86,7 +94,7 @@
           <button id="backToConversationList" class="back-to-list" type="button" aria-label="Volver a la lista">← <span>Volver a la lista</span></button>
           <div class="avatar" id="chatAvatar"></div>
           <div><strong id="chatName"></strong><small id="chatPhone"></small><small id="chatLine" class="line-pill hidden"></small></div>
-          <div class="chat-tools"><button id="conversationSearchToggle" class="chat-tool-icon" type="button" title="Buscar en esta conversación" aria-label="Buscar en esta conversación" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="m16 16 4 4"></path></svg><span>Buscar</span></button><button id="snoozeContact" type="button">Posponer</button><select id="contactStatus"><option value="new">Nueva</option><option value="in_progress">En atención</option><option value="waiting_customer">Esperando cliente</option><option value="pending">Pendiente</option><option value="resolved">Resuelta</option><optgroup label="Gestión comercial"><option value="quote">Cotizado</option><option value="hold">Reserva pendiente de pago</option><option value="sale">Venta pagada</option><option value="cancel_sale">Venta cancelada</option><option value="lost">No interesado</option><option value="expired" disabled>Reserva vencida</option></optgroup></select><button id="releaseContact">Liberar</button></div>
+          <div class="chat-tools"><button id="conversationSearchToggle" class="chat-tool-icon" type="button" title="Buscar en esta conversación" aria-label="Buscar en esta conversación" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="m16 16 4 4"></path></svg><span>Buscar</span></button><button id="snoozeContact" type="button">Posponer</button><select id="contactStatus" aria-label="Mover a bandeja comercial" title="Mover a bandeja comercial"></select><button id="releaseContact">Liberar</button></div>
         </header>
         <div id="snoozeStatus" class="snooze-status hidden"><span id="snoozeStatusText"></span><button id="unsnoozeContact" type="button">Reactivar ahora</button></div>
         <form id="conversationSearch" class="conversation-search hidden"><label for="conversationSearchInput">Buscar en la conversación</label><input id="conversationSearchInput" type="search" minlength="2" placeholder="Escribe al menos 2 caracteres"><button type="submit">Buscar</button><div class="search-navigation"><button id="searchPrevious" type="button" aria-label="Resultado anterior">↑</button><span id="searchResultCount">0 resultados</span><button id="searchNext" type="button" aria-label="Resultado siguiente">↓</button></div><button id="conversationSearchClose" class="search-close" type="button" aria-label="Cerrar búsqueda">×</button><div id="conversationSearchNotes" class="conversation-search-notes hidden"></div></form>
@@ -146,6 +154,7 @@
           <section class="admin-panel" data-admin-panel="organization" aria-labelledby="adminOrganizationTitle">
             <div class="admin-panel-heading"><span class="settings-kicker">Clasificación</span><h3 id="adminOrganizationTitle">Organización</h3><p>Ordena clientes y conversaciones con carpetas y etiquetas visibles para el equipo.</p></div>
             <div class="admin-grid">
+        <div class="admin-card"><h3>Bandejas comerciales</h3><p>Renombra las bandejas del sistema o crea nuevas para tu equipo. Solo se pueden eliminar las personalizadas.</p><form id="inboxForm" class="classification-form"><input name="name" maxlength="40" placeholder="Ej. Grupos privados" required><button>Crear bandeja</button></form><div id="inboxAdminList"></div></div>
         <div class="admin-card"><h3>Carpetas</h3><form id="folderForm" class="classification-form"><input name="name" placeholder="Ej. Grupos privados" maxlength="50" required><input name="color" type="color" value="#f58a1f"><button>Crear carpeta</button></form><div id="folderAdminList"></div></div>
         <div class="admin-card"><h3>Etiquetas</h3><form id="tagForm" class="classification-form"><input name="name" placeholder="Ej. Interesado" maxlength="50" required><input name="color" type="color" value="#607d8b"><button>Crear etiqueta</button></form><div id="tagAdminList"></div></div>
             </div>
@@ -218,7 +227,7 @@
   </div>
   <audio id="remoteAudio" autoplay></audio>
   <script src="socket.io/socket.io.js"></script>
-  <script src="sale.js?v=6"></script><script src="app.js?v=20261218-remove1"></script>
+  <script src="sale.js?v=6"></script><script src="app.js?v=20261218-inboxes2"></script>
 <script>
 (()=>{
  const menu=document.getElementById('quickActions');

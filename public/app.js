@@ -52,12 +52,7 @@ function isClosedToday(contact) {
   return serverDate(contact.resolved_at).toDateString() === new Date().toDateString();
 }
 function matchesInboxFilter(contact, filter = state.filter) {
-  if (filter === "mine")
-    return contact.status !== "closed" && contact.owner_user_id === state.user.id;
-  const bucket = operationalBucket(contact);
-  if (["new", "unanswered", "in_progress", "waiting", "sla", "snoozed", "closed_today"].includes(filter))
-    return bucket === filter;
-  return true;
+  return filter==='all'||(contact.inbox||'new')===filter;
 }
 function operationalBucket(contact) {
   if (contact.status === "closed" || contact.workflow_status === "resolved")
@@ -73,19 +68,53 @@ function operationalBucket(contact) {
 function updateFilterCounts() {
   document.querySelectorAll("[data-filter-count]").forEach((node) => {
     const filter = node.dataset.filterCount;
-    node.textContent = state.contacts.filter((c) => (state.folderFilter==="all"||(state.folderFilter==="none"?c.folder_id==null:Number(c.folder_id)===Number(state.folderFilter))) && matchesInboxFilter(c, filter) && (filter === "snoozed" || !isFuture(c.snoozed_until))).length;
+    node.textContent = state.contacts.filter((c) => (state.folderFilter==="all"||(state.folderFilter==="none"?c.folder_id==null:Number(c.folder_id)===Number(state.folderFilter))) && matchesInboxFilter(c, filter)).length;
   });
 }
-const INBOX_FILTER_LABELS = {
-  all: "Todas",
-  mine: "Mías",
-  new: "Nuevas",
-  unanswered: "Sin responder",
-  in_progress: "En curso",
-  waiting: "En espera",
-  sla: "SLA vencido",
-  snoozed: "Pospuestas",
-  closed_today: "Cerradas hoy",
+let INBOX_FILTER_LABELS={all:'Todos'};
+function renderInboxes(items){
+ state.inboxes=items;
+ INBOX_FILTER_LABELS={all:'Todos',...Object.fromEntries(items.map(x=>[x.code,x.name]))};
+ if(!Object.hasOwn(INBOX_FILTER_LABELS,state.filter))state.filter='all';
+ const panel=$('#commercialFilters'),select=$('#contactStatus'),admin=$('#inboxAdminList');
+ panel.replaceChildren();select.replaceChildren();admin.replaceChildren();
+ for(const x of [{code:'all',name:'Todos'},...items]){
+  const button=document.createElement('button'),count=document.createElement('b');
+  button.type='button';button.dataset.filter=x.code;button.classList.toggle('active',state.filter===x.code);
+  count.dataset.filterCount=x.code;button.append(x.name,count);panel.append(button);
+  if(x.code==='all')continue;
+  select.add(new Option(x.name,x.code));
+  if(state.user.role!=='admin')continue;
+  const row=document.createElement('div'),label=document.createElement('span'),edit=document.createElement('button');
+  row.className='classification-row';label.textContent=x.name;edit.textContent='Editar';edit.type='button';
+  edit.onclick=()=>{const name=prompt('Nombre de la bandeja',x.name)?.trim();if(name)saveInbox('PATCH',x.code,name)};
+  row.append(label,edit);
+  if(x.custom){
+   const remove=document.createElement('button');remove.type='button';remove.textContent='Eliminar';remove.className='danger-link';
+   remove.onclick=()=>{if(confirm('¿Eliminar «'+x.name+'»? Sus contactos pasarán a Nuevos.'))saveInbox('DELETE',x.code)};
+   row.append(remove);
+  }
+  admin.append(row);
+ }
+ select.value=state.active?.inbox||'new';
+ updateFilterCounts();
+}
+async function saveInbox(method,code,name){
+ try{
+  await api('/inboxes'+(code?'/'+code:''),{method,body:JSON.stringify({name})});
+  await loadClassifications();await loadContacts();toast('Bandejas actualizadas');
+  return true;
+ }catch(e){toast(e.message)}
+}
+$('#inboxForm').onsubmit=async e=>{
+ e.preventDefault();const form=e.currentTarget;
+ if(await saveInbox('POST',null,form.elements.name.value.trim()))form.reset();
+};
+$('#commercialFilters').onclick=e=>{
+ const b=e.target.closest('button[data-filter]');if(!b)return;
+ state.filter=b.dataset.filter;
+ document.querySelectorAll('#commercialFilters button').forEach(x=>x.classList.toggle('active',x===b));
+ showConversationList();renderContacts();
 };
 
 function showConversationList() {
@@ -493,6 +522,7 @@ async function loadClassifications() {
     tags: [],
     lines: state.allLines,
   });
+  renderInboxes(data.inboxes||[]);
   state.folders = data.folders;
   state.tags = data.tags;
   state.lines = data.lines || [];
@@ -538,6 +568,7 @@ async function loadContacts() {
   state.active = activeId
     ? state.contacts.find((contact) => contact.id === activeId) || null
     : null;
+  if(state.active)$("#contactStatus").value=state.active.inbox||"new";
   updateFilterCounts();
   renderContacts();
   updateWaitingAlerts();
@@ -706,10 +737,11 @@ function updateWaitingAlerts() {
   renderContacts(false);
 }
 function renderContacts(refreshAlert = true) {
+  updateFilterCounts();
   const query = $("#search").value.toLowerCase();
   const rows = state.contacts.filter((c) => {
     if (!matchesInboxFilter(c)) return false;
-    if (state.filter !== "snoozed" && isFuture(c.snoozed_until)) return false;
+
     if (state.folderFilter === "none" && c.folder_id != null) return false;
     if (
       state.folderFilter !== "all" &&
@@ -729,7 +761,7 @@ function renderContacts(refreshAlert = true) {
       .includes(query);
   });
   const visibleReservations =
-    state.user.role === "agent" && state.tagFilter === "all"
+    state.filter==="all" && state.user.role === "agent" && state.tagFilter === "all"
       ? state.reservations
           .filter(
             (item) =>
@@ -945,11 +977,7 @@ async function openContact(id) {
   $("#chatAvatar").textContent = initials(
     state.active.name || state.active.phone,
   );
-  $("#contactStatus").value = ["quote","hold","sale","cancel_sale","lost","expired"].includes(state.active.workflow_status) ? state.active.workflow_status :
-    state.active.status === "closed"
-      ? "resolved"
-      : state.active.workflow_status ||
-        (state.active.status === "pending" ? "pending" : "in_progress");
+  $("#contactStatus").value=state.active.inbox||"new";
   $("#detailName").value = state.active.name || "";
   $("#detailLeadId").value = state.active.lead_id || "";
   $("#detailNotes").value = state.active.notes || "";
@@ -1478,18 +1506,6 @@ async function searchConversation(event) {
   $("#searchResultCount").textContent = `${state.searchResults.length} resultados`;
   if (state.searchResults.length) showSearchResult(0);
 }
-document.querySelectorAll(".filters button").forEach(
-  (button) =>
-    (button.onclick = () => {
-      document
-        .querySelectorAll(".filters button")
-        .forEach((b) => b.classList.remove("active"));
-      button.classList.add("active");
-      state.filter = button.dataset.filter;
-      showConversationList();
-      renderContacts();
-    }),
-);
 // --- Ventana de servicio de WhatsApp (control de costo) ---
 // Meta solo acepta texto libre mientras la ventana esté abierta. El servidor es
 // quien decide y bloquea; esto es únicamente la capa visible para el operador.
@@ -1974,39 +1990,21 @@ $("#saveDetails").onclick = async () => {
   state.active = state.contacts.find((c) => c.id === state.active.id);
 };
 $("#contactStatus").onchange = async () => {
-  if (!state.active) return;
-  const status = $("#contactStatus").value;
+ const c=state.active,select=$("#contactStatus"),status=select.value;
+ if(!c||!status)return;
+ select.value=c.inbox||'new';select.disabled=true;
+ try{
   if(['quote','hold','sale','cancel_sale','lost'].includes(status)){
-    const c=state.active;
-    $("#contactStatus").value=c.workflow_status||(c.status==='closed'?'resolved':'in_progress');
-    try{
-      if(await window.sell(data=>api('/ia/sale',{method:'POST',body:JSON.stringify({...data,mode:status})}),c.id,null,status)){
-        toast(({sale:'Pago registrado',quote:'Cotización registrada',hold:'Cupos apartados',lost:'Gestión cerrada',cancel_sale:'Reserva cancelada y cupos devueltos'})[status]);
-        await loadContacts();
-        if(state.active?.id===c.id){state.active.workflow_status=status;state.active.status=['quote','hold'].includes(status)?'open':'closed';$("#contactStatus").value=status}
-      }
-    }catch(e){toast(e.message)}
-    return;
+   const ok=await window.sell(data=>api('/ia/sale',{method:'POST',body:JSON.stringify({...data,mode:status})}),c.id,null,status);
+   if(!ok)return;
+  }else{
+   await api('/contacts/'+c.id+'/inbox',{method:'PATCH',body:JSON.stringify({code:status,previous:c.inbox||'new'})});
   }
-  let reason = "";
-  if (status === "resolved") {
-    reason = prompt("Motivo de cierre");
-    if (!reason) {
-      $("#contactStatus").value = ["quote","hold","sale","cancel_sale","lost","expired"].includes(state.active.workflow_status) ? state.active.workflow_status :
-        state.active.status === "closed"
-          ? "resolved"
-          : state.active.workflow_status || "in_progress";
-      return;
-    }
-  }
-  await api(`/contacts/${state.active.id}/transition`, {
-    method: "POST",
-    body: JSON.stringify({ status, reason }),
-  });
   await loadContacts();
-  state.active = state.contacts.find((c) => c.id === state.active.id);
-  await loadConversationDetails();
-  toast("Estado actualizado");
+  toast('Bandeja actualizada · '+INBOX_FILTER_LABELS[status]);
+ }catch(e){toast(e.message);if(e.status===409)await loadContacts()}
+ finally{select.disabled=false;select.value=state.active?.inbox||'new'}
+
 };
 $("#ownerSelect").onchange = () => $("#saveDetails").click();
 $("#internalNoteBody").oninput = updateMentionMenu;

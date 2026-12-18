@@ -19,7 +19,7 @@ function register(ctx){
    list('SELECT id,name,color FROM tags WHERE empresa_id=? ORDER BY name,id'),
    list('SELECT id,name,color,active FROM `lines` WHERE empresa_id=? AND active=1 ORDER BY id')
   ]);
-  return {folders,tags,lines};
+  return {folders,tags,lines,inboxes:await require('./inboxes').list(db,id)};
  });
  for(const method of ['post','patch','delete']){
   route(method,method==='post'?'/folders':'/folders/:id',requireAdmin,async(id,req)=>{

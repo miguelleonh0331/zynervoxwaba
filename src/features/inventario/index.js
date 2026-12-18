@@ -604,6 +604,7 @@ function register(ctx) {
     // etapa_min: "los que llegaron al menos hasta aqui" — base de una campaña.
     if (q.etapa_min) { where.push('etapa >= ?'); params.push(Number(q.etapa_min)); }
     if (q.etapa_max) { where.push('etapa <= ?'); params.push(Number(q.etapa_max)); }
+    if(q.inbox){where.push('inbox=?');params.push(String(q.inbox))}
     if(q.resultado){where.push('resultado=?');params.push(String(q.resultado))}
     if(q.prueba==='0'||q.prueba==='1'){where.push('prueba=?');params.push(Number(q.prueba))}
     if (q.completado === '1') where.push('completado = 1');
@@ -690,7 +691,7 @@ function register(ctx) {
       const rows = await db.prepare(
         `SELECT id, etapa, etapa_nombre, nombre, telefono, zona, destino, paquete,
                 fecha_viaje, horario, pasajeros, punto, departamento, referido,
-                completado, reserva_id, creado, actualizado, resultado, prueba, baja
+                completado, reserva_id, creado, actualizado, resultado, prueba, baja, inbox
            FROM inv_conversaciones
           WHERE ${f.where}
           ORDER BY creado DESC
@@ -886,16 +887,18 @@ function register(ctx) {
         etapa: c.etapa == null ? null : Number(c.etapa),
       }));
 
-      const estados=await db.prepare('SELECT telefono,etapa,resultado,prueba,actualizado FROM inv_conversaciones WHERE empresa_id=? ORDER BY actualizado,id').all(empresaId);
+      const estados=await db.prepare('SELECT telefono,etapa,resultado,prueba,actualizado,inbox FROM inv_conversaciones WHERE empresa_id=? ORDER BY actualizado,id').all(empresaId);
       const porTel=new Map(estados.map(row=>[String(row.telefono),row]));
       const internos=await db.prepare("SELECT c.phone FROM contacts c JOIN `lines` l ON l.id=c.line_id JOIN ai_settings a ON a.empresa_id=l.empresa_id WHERE l.empresa_id=? AND (c.id=JSON_VALUE(a.system_prompt,'$.demoContact') OR c.phone=JSON_VALUE(a.system_prompt,'$.notify'))").all(empresaId);
       const excluir=new Set(internos.map(x=>String(x.phone)));
       for(const row of filas){
         const estado=porTel.get(String(row.telefono));
+        row.inbox=estado?.inbox||'sale';
         row.resultado=estado?.resultado||'reservada';
         row.prueba=Number(estado?.prueba||excluir.has(String(row.telefono)));
         if(estado)row.etapa=Number(estado.etapa);
       }
+      if(req.query.inbox)filas=filas.filter(c=>c.inbox===req.query.inbox);
       if(req.query.resultado)filas=filas.filter(c=>c.resultado===req.query.resultado);
       if (segmento) filas = filas.filter((c) => c.segmento === segmento);
       if (minViajes) filas = filas.filter((c) => c.viajes >= minViajes);
@@ -957,6 +960,11 @@ function register(ctx) {
       const norm=t=>String(t||'').replace(/[^0-9]/g,'');
       for(const x of internos)sinPromos.add(norm(x.phone));
       for(const x of bajas)sinPromos.add(norm(x.phone));
+      if(b.inbox){
+        const groups=await db.prepare('SELECT telefono,inbox,prueba FROM inv_conversaciones WHERE empresa_id=? ORDER BY actualizado,id').all(empresaId);
+        const latest=new Map(groups.map(r=>[norm(r.telefono),r]));
+        if(telefonos.some(t=>latest.get(norm(t))?.prueba||(latest.get(norm(t))?.inbox||'sale')!==b.inbox))return res.status(409).json({error:'Cambió la bandeja. Actualiza la lista.'});
+      }
       if(b.resultado){
         const states=await db.prepare('SELECT telefono,resultado FROM inv_conversaciones WHERE empresa_id=? ORDER BY actualizado,id').all(empresaId);
         const latest=new Map(states.map(r=>[norm(r.telefono),r.resultado]));
@@ -1003,6 +1011,7 @@ function register(ctx) {
         "SELECT DISTINCT destino FROM inv_conversaciones WHERE empresa_id=? AND destino<>'' ORDER BY destino"
       ).all(empresaId);
       res.json({
+        inboxes:await require('../conversaciones/inboxes').list(db,empresaId),
         zonas: zonas.map((x) => x.zona),
         destinos: destinos.map((x) => x.destino),
         etapas: ETAPAS.map(([etapa, clave, titulo]) => ({ etapa, clave, titulo })),

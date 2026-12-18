@@ -6,6 +6,7 @@
 
 function register(ctx) {
   require("./folders").register(ctx);
+  require("./inboxes").register(ctx);
   require("./remove").register(ctx);
   const {
     api, db, io, config, requireUser, requireAdmin, requireSupervisor,
@@ -144,15 +145,16 @@ function register(ctx) {
       if (status) { where.push('c.status=?'); params.push(String(status)); }
       if (q) { where.push('(c.phone LIKE ? OR c.name LIKE ?)'); params.push(`%${q}%`, `%${q}%`); }
       const rows = await db.prepare(
-        `SELECT c.*, l.name AS line_name, l.color AS line_color, f.name AS folder_name, f.color AS folder_color, (SELECT MAX(mm.id) FROM messages mm WHERE mm.contact_id=c.id) AS last_message_id,
+        `SELECT c.*, l.name AS line_name, l.color AS line_color, f.name AS folder_name, f.color AS folder_color, cc.inbox, (SELECT MAX(mm.id) FROM messages mm WHERE mm.contact_id=c.id) AS last_message_id,
          IF(EXISTS(SELECT 1 FROM inv_reservas r WHERE r.empresa_id=l.empresa_id AND r.contact_id=c.id AND r.estado='pendiente'),'hold',(SELECT IF(e.event_type='sale','sale',e.to_value) FROM conversation_events e
            WHERE e.contact_id=c.id AND e.empresa_id=l.empresa_id AND e.event_type IN ('sale','workflow')
              AND CAST(e.from_value AS UNSIGNED)=(SELECT MAX(m.id) FROM messages m WHERE m.contact_id=c.id)
            ORDER BY e.id DESC LIMIT 1)) workflow_status
          FROM contacts c JOIN \`lines\` l ON l.id=c.line_id
+         JOIN commercial_current cc ON cc.contact_id=c.id AND cc.empresa_id=l.empresa_id
          LEFT JOIN folders f ON f.id=c.folder_id AND f.empresa_id=l.empresa_id
          WHERE ${where.join(' AND ')}
-         ORDER BY c.last_message_at DESC, c.id DESC LIMIT 300`
+         ORDER BY c.last_message_at DESC, c.id DESC`
       ).all(...params);
       res.json(rows);
     } catch (err) { res.status(500).json({ error: err.message }); }

@@ -296,7 +296,7 @@
         <label>Zona<select id="fZona"><option value="">Todas</option></select></label>
         <label>Destino<select id="fDestino"><option value="">Todos</option></select></label>
         <label>Llegó al menos a<select id="fEtapa"><option value="">Cualquier etapa</option></select></label>
-        <label>Resultado<select id="fResultado"></select></label>
+        <label id="boxFilter">Bandeja<select id="fInbox"></select></label><label>Resultado<select id="fResultado"></select></label>
         <label>Origen<select id="fPrueba"><option value="">Todos</option><option value="0">Solo reales</option><option value="1">Solo pruebas</option></select></label>
         <label>Reserva<select id="fCompletado">
           <option value="">Todos</option>
@@ -338,7 +338,7 @@ let resCreadoFecha   = '';
 const resultados={sin_interes:'No interesado',vencida:'Reserva vencida',activa:'En conversación',cotizada:'Cotización enviada',esperando:'Esperando confirmación',derivada:'Derivado a un asesor',pendiente:'Reserva pendiente',reservada:'Reserva confirmada',vendida:'Venta cerrada',cancelada:'Cancelada',cerrada:'Conversación cerrada',abandono:'Abandono por inactividad',simulada:'Simulación completada'};
 const opcionesResultado='<option value="">Todos los resultados</option>'+Object.entries(resultados).map(([v,t])=>'<option value="'+v+'">'+t+'</option>').join('');
 document.getElementById('fResultado').innerHTML=opcionesResultado;
-let cliResultado='';
+let cliResultado='',cliInbox='',boxOptions='',boxNames={};
 let cliSegmento = '';       // segmento filtrado en Clientes
 let cliBusqueda = '';       // texto buscado en Clientes
 let cliSel      = new Set();// telefonos marcados para armar una lista
@@ -537,6 +537,7 @@ function parametros() {
   if ($('fZona').value)       p.set('zona', $('fZona').value);
   if ($('fDestino').value)    p.set('destino', $('fDestino').value);
   if ($('fEtapa').value)      p.set('etapa_min', $('fEtapa').value);
+  if ($('fInbox').value) p.set('inbox',$('fInbox').value);
   if ($('fResultado').value) p.set('resultado',$('fResultado').value);
   if ($('fPrueba').value) p.set('prueba',$('fPrueba').value);
   if ($('fCompletado').value) p.set('completado', $('fCompletado').value);
@@ -643,7 +644,7 @@ async function verConversaciones() {
           <td>${esc(f.etapa)}· ${esc(f.etapa_nombre)}</td>
           <td>${esc(f.nombre)}</td><td>${esc(f.telefono)}</td><td>${esc(f.zona)}</td>
           <td>${esc(f.destino)}</td><td>${esc(f.fecha_viaje)}</td><td>${esc(f.pasajeros)}</td>
-          <td>${esc(resultados[f.resultado]||'En conversación')+(f.reserva_id?' #'+esc(f.reserva_id):'')}</td>
+          <td><strong>${esc(boxNames[f.inbox]||"")}</strong><br>${esc(resultados[f.resultado]||'En conversación')+(f.reserva_id?' #'+esc(f.reserva_id):'')}</td>
         </tr>`).join('')}</tbody></table></div>`;
   } catch (e) {
     $('cuerpo').innerHTML = '<p class="vacio">No se pudieron cargar las conversaciones.</p>';
@@ -1007,6 +1008,7 @@ async function verClientes() {
   cliSel.clear();
   $('cuerpo').innerHTML='<p class="vacio">Actualizando clientes…</p>';
   const q = new URLSearchParams();
+  if (cliInbox) q.set('inbox',cliInbox);
   if (cliResultado) q.set('resultado',cliResultado);
   if (cliSegmento) q.set('segmento', cliSegmento);
   if (cliBusqueda) q.set('q', cliBusqueda);
@@ -1025,10 +1027,10 @@ async function verClientes() {
     + `<span class="chip-info">Activo = viajó hace ${cortes.activo} días o menos · Dormido = más de ${cortes.frio}</span></div>`;
 
   html += `<div class="tarjeta"><div class="buscador">
-      <label>Resultado<select id="cliResultado">${opcionesResultado}</select></label>
+      <label>Bandeja<select id="cliInbox">${boxOptions}</select></label><label>Resultado<select id="cliResultado">${opcionesResultado}</select></label>
       <input type="search" id="cliQ" placeholder="Buscar por nombre o teléfono…" value="${esc(cliBusqueda)}">
       <button type="button" class="bt" id="btnBuscarCli">Buscar</button>
-      ${cliResultado || cliBusqueda || cliSegmento || cliEtapas.size ? '<button type="button" class="bt sec" id="btnLimpiarCli">Limpiar</button>' : ''}
+      ${cliInbox || cliResultado || cliBusqueda || cliSegmento || cliEtapas.size ? '<button type="button" class="bt sec" id="btnLimpiarCli">Limpiar</button>' : ''}
     </div>
     ${etapasLista.length ? `<div style="margin-top:10px">
       <span style="font-size:12.5px;color:var(--suave)">Etapa en la que se quedó</span>
@@ -1064,7 +1066,7 @@ async function verClientes() {
           c.opt_out ? ' <span class="et et-cancelada">sin promos</span>' : ''}</td>
         <td>${esc(c.telefono) || '—'}</td>
         <td>${SEGMENTOS[c.segmento] ? SEGMENTOS[c.segmento][0] : c.segmento}</td>
-        <td>${esc(resultados[c.resultado]||c.resultado)}</td>
+        <td><strong>${esc(boxNames[c.inbox]||"")}</strong><br>${esc(resultados[c.resultado]||c.resultado)}</td>
         <td>${c.etapa != null ? c.etapa + (etapaTitulo(c.etapa) ? '· ' + esc(etapaTitulo(c.etapa)) : '') : '—'}</td>
         <td>${c.viajes}</td>
         <td>${c.gastado ? 'S/ ' + c.gastado.toFixed(2) : '—'}</td>
@@ -1109,7 +1111,7 @@ async function verClientes() {
     const resp = await pedir('/inventario-clientes/lista', {
       method: 'POST',
       headers: cabeceras({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ nombre, resultado:cliResultado, telefonos: Array.from(cliSel) }),
+      body: JSON.stringify({ nombre, inbox:cliInbox, resultado:cliResultado, telefonos: Array.from(cliSel) }),
     });
     const d = await resp.json().catch(() => ({}));
     if (!resp.ok) return aviso(d.error || 'No se pudo crear la lista.', 'err');
@@ -1121,6 +1123,8 @@ async function verClientes() {
 }
 
 function enlazarFiltrosClientes() {
+  $('cliInbox').value=cliInbox;
+  $('cliInbox').onchange=()=>{cliInbox=$('cliInbox').value;verClientes()};
   $('cliResultado').value=cliResultado;
   $('cliResultado').onchange=()=>{cliResultado=$('cliResultado').value;verClientes()};
   $('cuerpo').querySelectorAll('[data-seg]').forEach((b) => {
@@ -1130,7 +1134,7 @@ function enlazarFiltrosClientes() {
   if ($('btnBuscarCli')) $('btnBuscarCli').addEventListener('click', buscar);
   if ($('cliQ')) $('cliQ').addEventListener('keydown', (e) => { if (e.key === 'Enter') buscar(); });
   if ($('btnLimpiarCli')) $('btnLimpiarCli').addEventListener('click', () => {
-    cliResultado=''; cliBusqueda = ''; cliSegmento = ''; cliEtapas.clear(); verClientes();
+    cliInbox=''; cliResultado=''; cliBusqueda = ''; cliSegmento = ''; cliEtapas.clear(); verClientes();
   });
   $('cuerpo').querySelectorAll('[data-cli-etapa]').forEach((ch) => {
     ch.addEventListener('change', () => {
@@ -1394,6 +1398,7 @@ function irA(sec) {
     b.classList.toggle('on', b.dataset.sec === sec));
 
   const conFiltros = (sec === 'resumen' || sec === 'conversaciones' || sec === 'ganancias');
+  $('boxFilter').hidden=sec==='ganancias';
   $('cajaFiltros').classList.toggle('oculto', !conFiltros);
 
   // Al entrar a una seccion se fija su periodo natural; despues el usuario
@@ -1406,7 +1411,7 @@ function irA(sec) {
   }
   seccionPrevia = conFiltros ? sec : seccionPrevia;
   $('btnCsv').classList.toggle('oculto', sec !== 'conversaciones');
-  ['fZona', 'fDestino', 'fEtapa', 'fCompletado', 'fResultado', 'fPrueba'].forEach((k) =>
+  ['fZona', 'fDestino', 'fEtapa', 'fCompletado', 'fResultado', 'fInbox', 'fPrueba'].forEach((k) =>
     $(k).parentElement.classList.toggle('oculto', sec === 'ganancias'));
   $('fTel').parentElement.classList.toggle('oculto', sec === 'ganancias');
 
@@ -1446,7 +1451,7 @@ $('btnLimpiar').addEventListener('click', () => {
   $('fPeriodo').value = (seccion === 'conversaciones') ? 'todo'
     : (seccion === 'ganancias' ? 'todo' : '30');
   aplicarPeriodo();
-  ['fZona', 'fDestino', 'fEtapa', 'fCompletado', 'fResultado', 'fPrueba'].forEach((k) => { $(k).value = ''; });
+  ['fZona', 'fDestino', 'fEtapa', 'fCompletado', 'fResultado', 'fInbox', 'fPrueba'].forEach((k) => { $(k).value = ''; });
   $('fTel').checked = false;
   irA(seccion);
 });
@@ -1471,6 +1476,9 @@ async function cargarFiltros() {
     const r = await pedir('/inventario-reportes/filtros');
     if (!r.ok) return;
     const d = await r.json();
+    boxNames=Object.fromEntries(d.inboxes.map(x=>[x.code,x.name]));
+    boxOptions='<option value="">Todas las bandejas</option>'+d.inboxes.map(x=>'<option value="'+esc(x.code)+'">'+esc(x.name)+'</option>').join('');
+    $('fInbox').innerHTML=boxOptions;
     $('fZona').innerHTML = '<option value="">Todas</option>' +
       d.zonas.map((z) => `<option value="${esc(z)}">${esc(z)}</option>`).join('');
     $('fDestino').innerHTML = '<option value="">Todos</option>' +

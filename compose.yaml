@@ -1,0 +1,65 @@
+name: zynervoxwaba
+services:
+  db:
+    image: mariadb:11.4
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: zwaba
+      MARIADB_USER: zwaba
+      MARIADB_PASSWORD: ${DB_PASSWORD:?}
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+    volumes:
+      - db:/var/lib/mysql
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/10-schema.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 36
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: "3021"
+      HOST: 0.0.0.0
+      BASE_PATH: /panel
+      DB_HOST: db
+      DB_NAME: zwaba
+      DB_USER: zwaba
+      DB_PASSWORD: ${DB_PASSWORD:?}
+      CREDENTIALS_KEY: ${CREDENTIALS_KEY:?}
+      SESSION_SECRET: ${SESSION_SECRET:?}
+      INITIAL_ADMIN_USER: admin
+      INITIAL_ADMIN_PASSWORD: ${INITIAL_ADMIN_PASSWORD:-}
+      ZYNER_PUBLIC_ORIGIN: https://${DOMAIN:?}
+    volumes:
+      - media:/app/data
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:3021/panel/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      DOMAIN: ${DOMAIN:?}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - tls:/data
+      - caddy_config:/config
+volumes:
+  db:
+  media:
+  tls:
+  caddy_config:

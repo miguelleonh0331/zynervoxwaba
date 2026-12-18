@@ -1,0 +1,11 @@
+**
+!package*.json
+!server.js
+!src/
+!src/**
+!public/
+!public/**
+!views/
+!views/**
+**/*.bak*
+**/.env*

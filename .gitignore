@@ -1,0 +1,13 @@
+.env*
+data/
+node_modules/
+*.bak*
+*.log
+*.pem
+*.key
+*.sql
+!db/schema.sql
+*.tgz
+*.zip
+backups/
+*.sql.gz

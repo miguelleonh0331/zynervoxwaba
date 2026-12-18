@@ -1,0 +1,20 @@
+{
+  "name": "zynerwabav2",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Bandeja multiempresa para WhatsApp Cloud API — v2 modular (Zonic) con MySQL",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test tests/meta.cjs"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "express": "^4.19.2",
+    "express-session": "^1.18.0",
+    "multer": "^2.0.2",
+    "mysql2": "^3.11.0",
+    "read-excel-file": "^6.0.1",
+    "socket.io": "^4.7.5"
+  }
+}

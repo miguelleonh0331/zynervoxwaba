@@ -1,0 +1,32 @@
+name: Instalación limpia
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: node --test tests/meta.cjs
+      - name: Arrancar con TLS local de prueba
+        run: |
+          echo '127.0.0.1 panel.example.test' | sudo tee -a /etc/hosts
+          sed -i '1a\  tls internal' Caddyfile
+          export CURL_CA_BUNDLE="$RUNNER_TEMP/ca.pem"
+          ./install.sh panel.example.test &
+          pid=$!
+          until docker compose cp proxy:/data/caddy/pki/authorities/local/root.crt "$CURL_CA_BUNDLE" >/dev/null 2>&1; do
+            kill -0 "$pid" || { wait "$pid"; exit 1; }
+            sleep 3
+          done
+          wait "$pid"
+          chmod 644 "$CURL_CA_BUNDLE" || sudo chmod 644 "$CURL_CA_BUNDLE"
+          source .env
+          base=https://panel.example.test
+          curl -fsS -c "$RUNNER_TEMP/session" -H "Origin: $base" -H 'Content-Type: application/json' --data "{\"username\":\"admin\",\"password\":\"$INITIAL_ADMIN_PASSWORD\"}" "$base/panel/api/login" | jq -e '.user.role=="superadmin"'
+          curl -fsS -b "$RUNNER_TEMP/session" "$base/panel/api/empresas" | jq -e 'length==0'
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$base/panel/webhook/meta?hub.mode=subscribe&hub.verify_token=invalid&hub.challenge=123")" = 403
+          ./install.sh panel.example.test
+      - if: failure()
+        run: docker compose ps -a; docker compose logs --tail 20 app

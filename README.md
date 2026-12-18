@@ -1,21 +1,24 @@
-# ZynerWABA
+# ZynerWABA · instalación nativa
 
-Bandeja multiempresa para WhatsApp Cloud API. Esta distribución instala Node.js 22, MariaDB 11.4 y Caddy con Docker Compose. La base inicial contiene 63 tablas sin datos comerciales. Cada instalación genera sus propias claves.
+Bandeja multiempresa de WhatsApp Cloud API. Node.js se ejecuta con el usuario de sistema zynerwaba. MariaDB guarda la configuración y los mensajes. Apache sirve HTTPS. No se conecta ninguna línea durante la instalación.
 
-## Instalación en Linux
+## Requisitos
+Linux con systemd, Node.js 22 o posterior en /usr/bin/node, npm, Git, Bash, curl, iproute, util-linux, OpenSSL, MariaDB activa con acceso local de root por socket. Para HTTPS se requiere Apache activo con SSL, headers, rewrite, proxy, proxy_http y proxy_wstunnel, y Certbot. Configure MariaDB para escuchar solo en localhost. Use un dominio propio apuntando a la IP del servidor y abra 80/443.
 
-Usa un servidor con Docker Engine, Docker Compose v2 reciente con soporte para --wait-timeout, Bash, Git, curl y OpenSSL. El usuario debe poder ejecutar Docker. Elige un subdominio público, apunta su registro A al nuevo servidor y comprueba también el AAAA si existe. Deja libres y accesibles los puertos TCP 80 y 443. Si ya hay Apache o Nginx en esos puertos, adapta el proxy antes de iniciar. El instalador no desactiva servicios existentes.
+En Rocky Linux 10 instale los paquetes faltantes con dnf. En Debian o Ubuntu active los módulos de Apache con sudo a2enmod ssl headers rewrite proxy proxy_http proxy_wstunnel. Si SELinux restringe al proxy, permita únicamente el destino necesario sin desactivar SELinux.
 
-Ejemplo para un VPS dedicado, sustituyendo el dominio por el real:
+## Primera instalación
+Use una carpeta nueva y sustituya wa.ejemplo.com por el dominio real. Revise el código antes de ejecutar con privilegios.
 
 ```bash
-git clone https://github.com/miguelleonh0331/zynervoxwaba.git
-cd zynervoxwaba
+sudo git clone https://github.com/miguelleonh0331/zynervoxwaba.git /opt/zynerwaba
+cd /opt/zynerwaba
 sudo ./install.sh wa.ejemplo.com
-sudo grep '^INITIAL_ADMIN_PASSWORD=' .env
+sudo ./deploy/https.sh
+sudo grep '^INITIAL_ADMIN_PASSWORD=' /etc/zynerwaba/app.env
 ```
 
-Abre https://wa.ejemplo.com/panel/ con el usuario **admin**. Consulta la contraseña solo en una terminal privada y guárdala en tu gestor de contraseñas. La clave inicial solo crea el primer administrador. Cambiarla en el archivo no cambia una cuenta existente. Protege el archivo .env, especialmente CREDENTIALS_KEY. Nunca lo publiques.
+Si Apache usa direcciones explícitas, pase la IPv4 local como argumento de https.sh. Si ya tiene proxy y certificado propios, omita ese script y adapte deploy/apache.conf. No duplique nombres de host. El programa escucha solo en 127.0.0.1:37125 y requiere HTTPS para las cookies. Acceda en https://wa.ejemplo.com/panel/ como admin. Guarde la contraseña en un gestor. Cambiar el archivo de entorno no cambia cuentas existentes.
 
 ## Primera línea
 
@@ -26,12 +29,10 @@ Abre https://wa.ejemplo.com/panel/ con el usuario **admin**. Consulta la contras
 
 ## Operación
 
-Desde la carpeta del proyecto usa sudo docker compose ps para el estado y sudo docker compose logs --tail 50 app para diagnóstico. No compartas registros sin revisar. El comando de instalación se puede repetir con el mismo dominio y el mismo .env. No realiza migraciones de esquema. El SQL inicial solo se importa en un volumen vacío.
+Compruebe el servicio con sudo systemctl status zynerwaba y sudo journalctl -u zynerwaba. Respalde por separado /etc/zynerwaba/app.env, /opt/zynerwaba/data y una exportación de la base zynerwaba. Sin CREDENTIALS_KEY no se pueden recuperar los secretos. No guarde respaldos en Git. El instalador no migra datos de otras versiones. Repetir install.sh conserva una instalación terminada. Si falló a mitad de camino revise la base y el usuario antes de reintentar.
 
-Antes de actualizar, respalda por separado el archivo .env, los volúmenes de medios y TLS y una exportación de MariaDB. Guarda las copias fuera del repositorio y comprueba la restauración en un entorno independiente. No uses docker compose down -v sobre datos reales. Este despliegue usa un proyecto Compose por servidor.
+## Pruebas
 
-## Pruebas y alcance
-
-Ejecuta node --test tests/meta.cjs para seis pruebas simuladas. El flujo de GitHub Actions prueba instalación con TLS interno y base vacía, inicio de sesión, rechazo de un desafío incorrecto y segundo arranque. No utiliza una cuenta de Meta ni valida el DNS de tu dominio.
+Ejecute node --test tests/meta.cjs. El flujo de integración prueba una instalación limpia, inicio de sesión con certificado de laboratorio y rechazo de un desafío incorrecto. No usa credenciales de Meta.
 
 Es una distribución del piloto. Las rutas auxiliares de ventana de atención, notas internas, apertura y cronología devolvieron 404 en el piloto. Validar estos módulos antes de depender de ellos. El receptor acusa recibo antes de completar el procesamiento. No hay garantía de recuperación de eventos tras una caída. El alta automática está orientada a la primera línea de cada empresa.

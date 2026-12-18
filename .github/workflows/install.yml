@@ -1,4 +1,4 @@
-name: Instalación limpia
+name: Instalación nativa
 on: [push, workflow_dispatch]
 permissions:
   contents: read
@@ -9,24 +9,29 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: node --test tests/meta.cjs
-      - name: Arrancar con TLS local de prueba
+      - name: Node, MariaDB y systemd
         run: |
-          echo '127.0.0.1 panel.example.test' | sudo tee -a /etc/hosts
-          sed -i '1a\  tls internal' Caddyfile
-          export CURL_CA_BUNDLE="$RUNNER_TEMP/ca.pem"
-          ./install.sh panel.example.test &
-          pid=$!
-          until docker compose cp proxy:/data/caddy/pki/authorities/local/root.crt "$CURL_CA_BUNDLE" >/dev/null 2>&1; do
-            kill -0 "$pid" || { wait "$pid"; exit 1; }
-            sleep 3
-          done
-          wait "$pid"
-          chmod 644 "$CURL_CA_BUNDLE" || sudo chmod 644 "$CURL_CA_BUNDLE"
-          source .env
+          sudo systemctl stop mysql || true
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y mariadb-server apache2
+          sudo systemctl start mariadb
+          sudo install -m755 "$(command -v node)" /usr/bin/node
+          sudo ln -sf "$(readlink -f "$(command -v npm)")" /usr/local/bin/npm
+          sudo mkdir /opt/zynerwaba
+          git archive HEAD | sudo tar -x -C /opt/zynerwaba
+          cd /opt/zynerwaba
+          sudo ./install.sh panel.example.test
+          sudo ./install.sh panel.example.test
+          sudo a2enmod ssl headers proxy proxy_http proxy_wstunnel rewrite
+          sudo mkdir -p /etc/letsencrypt/live/panel.example.test /var/www/html/zynerwaba-acme
+          sudo openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=panel.example.test -addext subjectAlt=DNS:panel.example.test -keyout /etc/letsencrypt/live/panel.example.test/privkey.pem -out /etc/letsencrypt/live/panel.example.test/fullchain.pem
+          sed 's/@DOMAIN@/panel.example.test/g;s/@ADDRESS@/*/g' deploy/apache.conf | sudo tee /etc/apache2/conf-enabled/zz-zynerwaba.conf >/dev/null
+          sudo systemctl restart apache2
           base=https://panel.example.test
-          curl -fsS -c "$RUNNER_TEMP/session" -H "Origin: $base" -H 'Content-Type: application/json' --data "{\"username\":\"admin\",\"password\":\"$INITIAL_ADMIN_PASSWORD\"}" "$base/panel/api/login" | jq -e '.user.role=="superadmin"'
-          curl -fsS -b "$RUNNER_TEMP/session" "$base/panel/api/empresas" | jq -e 'length==0'
-          test "$(curl -s -o /dev/null -w '%{http_code}' "$base/panel/webhook/meta?hub.mode=subscribe&hub.verify_token=invalid&hub.challenge=123")" = 403
-          ./install.sh panel.example.test
+          pass=$(sudo sed -n 's/^INITIAL_ADMIN_PASSWORD=//p' /etc/zynerwaba/app.env)
+          opts=(--cacert /etc/letsencrypt/live/panel.example.test/fullchain.pem --resolve panel.example.test:443:127.0.0.1)
+          curl -fsS "${opts[@]}" -c "$RUNNER_TEMP/session" -H "Origin: $base" -H 'Content-Type: application/json' --data "{\"username\":\"admin\",\"password\":\"$pass\"}" "$base/panel/api/login" | jq -e '.user.role=="superadmin"'
+          curl -fsS "${opts[@]}" -b "$RUNNER_TEMP/session" "$base/panel/api/empresas" | jq -e 'length==0'
+          test "$(curl -s "${opts[@]}" -o /dev/null -w '%{http_code}' "$base/panel/webhook/meta?hub.mode=subscribe&hub.verify_token=invalid&hub.challenge=123")" = 403
       - if: failure()
-        run: docker compose ps -a; docker compose logs --tail 20 app
+        run: sudo journalctl -u zynerwaba -n 15 --no-pager

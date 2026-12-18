@@ -7,7 +7,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - run: node --test tests/meta.cjs
       - name: Node, MariaDB y systemd
         run: |
@@ -24,7 +24,7 @@ jobs:
           sudo ./install.sh panel.example.test
           sudo a2enmod ssl headers proxy proxy_http proxy_wstunnel rewrite
           sudo mkdir -p /etc/letsencrypt/live/panel.example.test /var/www/html/zynerwaba-acme
-          sudo openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=panel.example.test -addext subjectAlt=DNS:panel.example.test -keyout /etc/letsencrypt/live/panel.example.test/privkey.pem -out /etc/letsencrypt/live/panel.example.test/fullchain.pem
+          sudo openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=panel.example.test -addext subjectAltName=DNS:panel.example.test -keyout /etc/letsencrypt/live/panel.example.test/privkey.pem -out /etc/letsencrypt/live/panel.example.test/fullchain.pem
           sed 's/@DOMAIN@/panel.example.test/g;s/@ADDRESS@/*/g' deploy/apache.conf | sudo tee /etc/apache2/conf-enabled/zz-zynerwaba.conf >/dev/null
           sudo systemctl restart apache2
           base=https://panel.example.test
